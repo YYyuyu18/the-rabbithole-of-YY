@@ -4,7 +4,8 @@
   "description": "个人网站：静态日历日记（GitHub Pages 部署）",
   "scripts": {
     "serve": "python -m http.server 8765",
-    "words": "node scripts/word-to-json.mjs"
+    "words": "node scripts/word-to-json.mjs",
+    "import": "node scripts/import-transcripts.mjs"
   },
   "devDependencies": {
     "mammoth": "^1.13.0"
