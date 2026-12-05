@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>日历日记 - 我的个人网站</title>
+<meta name="description" content="30 天挂历式翻页日记，输入即自动保存到本机浏览器。" />
+<meta name="theme-color" content="#f6f1e7" />
+<style>
+  /* ===== 基础 ===== */
+  :root {
+    --ink: #4a4038;
+    --ink-soft: #8b7f72;
+    --line: #e4dac8;
+    --paper: #fdfaf2;
+    --paper-deep: #f7efe0;
+    --accent: #b5654a;
+    --accent-soft: #f0dfd4;
+    --desk-1: #f3ece0;
+    --desk-2: #e8ddca;
+    /* 卡片宽度：最大 760px，窄屏按 92vw 缩放；天数条、翻页区都对齐这个宽度 */
+    --stage-w: min(92vw, 760px);
+    --stage-h: clamp(520px, 64vh, 640px);
+    --card-radius: 14px;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: clamp(14px, 3vh, 26px) 16px clamp(20px, 4vh, 34px);
+    background:
+      radial-gradient(120% 80% at 50% 0%, #fbf7ee 0%, rgba(251, 247, 238, 0) 60%),
+      linear-gradient(170deg, var(--desk-1) 0%, var(--desk-2) 100%);
+    background-attachment: fixed;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(14px, 2.6vh, 22px);
+    /* 与卡片同宽：让顶栏、天数条、卡片、翻页区左右边界对齐 */
+    width: var(--stage-w);
+    max-width: var(--stage-w);
+    margin: 0 auto;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* ===== 顶栏 ===== */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    color: #7c6a58;
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.2s ease;
+  }
+
+  .back-link:hover,
+  .back-link:focus-visible {
+    background: rgba(255, 255, 255, 0.95);
+  }
+
+  .page-title {
+    margin: 0;
+    font-size: clamp(16px, 4vw, 19px);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: #6b5947;
+  }
+
+  .counter {
+    min-width: 64px;
+    text-align: right;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ===== 天数条 ===== */
+  .strip-wrap {
+    position: relative;
+    width: 100%;
+  }
+
+  .day-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+    padding: 4px 2px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(150, 128, 100, 0.35) transparent;
+  }
+
+  .day-strip::-webkit-scrollbar {
+    height: 5px;
+  }
+
+  .day-strip::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .day-strip::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .day-strip::-webkit-scrollbar-thumb {
+    border-radius: 99px;
+    background: rgba(150, 128, 100, 0.32);
+  }
+
+  .day-chip {
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid rgba(196, 176, 148, 0.5);
+    border-radius: 50%;
+    background: rgba(255, 253, 246, 0.72);
+    color: #7a6a57;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .day-chip:hover {
+    border-color: rgba(181, 101, 74, 0.45);
+    color: var(--accent);
+  }
+
+  .day-chip.is-active {
+    background: linear-gradient(160deg, #c1735a 0%, #a95d43 100%);
+    border-color: transparent;
+    color: #fffaf2;
+    box-shadow: 0 4px 12px rgba(160, 88, 62, 0.32);
+  }
+
+  /* 有内容的天：底部小圆点 */
+  .day-chip.has-entry::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 3px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.85;
+  }
+
+  .day-chip.is-active.has-entry::after {
+    background: #ffe7d6;
+    opacity: 1;
+  }
+
+  .day-chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .day-chip.is-locked {
+    cursor: default;
+  }
+
+  /* ===== 日历舞台 ===== */
+  .stage {
+    position: relative;
+    width: var(--stage-w);
+    height: var(--stage-h);
+    /* 透视距离拉远：纸掀起时放大倍率更小，观感更接近“薄纸” */
+    perspective: 2000px;
+    perspective-origin: 50% 0%;
+    /* 不裁切：掀起时纸的左右会因透视略宽，裁掉会让动作看起来像“被压扁” */
+    border-radius: var(--card-radius);
+    box-shadow:
+      0 2px 3px rgba(120, 96, 66, 0.06),
+      0 12px 28px rgba(120, 96, 66, 0.16),
+      0 28px 52px rgba(120, 96, 66, 0.1);
+  }
+
+  .page {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    transform-origin: top center;
+    will-change: transform;
+  }
+
+  /* 纸张本体：单独一层负责裁剪与视觉，便于父层保留 3D 上下文 */
+  .page-sheet {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--card-radius);
+    background:
+      radial-gradient(130% 70% at 50% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 55%),
+      repeating-linear-gradient(0deg, rgba(176, 148, 110, 0.045) 0 1px, transparent 1px 4px),
+      linear-gradient(180deg, var(--paper) 0%, var(--paper-deep) 100%);
+  }
+
+  /* 纸翻过 90° 后不该露出背面的镜像文字：整棵子树一起隐藏背面 */
+  .page-sheet,
+  .page-sheet * {
+    backface-visibility: hidden;
+  }
+
+  /* 装订条：横条 + 一排挂环 */
+  .binding {
+    position: relative;
+    flex: none;
+    height: 30px;
+    border-bottom: 1px solid rgba(190, 170, 140, 0.34);
+    background: linear-gradient(180deg, #f4ead8 0%, #efe2cd 60%, #f7efdf 100%);
+  }
+
+  .binding::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 17px;
+    height: 2px;
+    background: linear-gradient(90deg, rgba(176, 146, 106, 0.18), rgba(176, 146, 106, 0.42), rgba(176, 146, 106, 0.18));
+  }
+
+  .rings {
+    position: absolute;
+    inset: 3px 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .ring {
+    width: 11px;
+    height: 11px;
+    border: 2px solid rgba(150, 122, 88, 0.55);
+    border-radius: 50%;
+    background: rgba(255, 252, 244, 0.6);
+    box-shadow: inset 0 -1px 2px rgba(120, 96, 66, 0.16);
+  }
+
+  .page-head {
+    flex: none;
+    /* 左右内边距加大，日期数字与文本区都不贴卡片边缘 */
+    padding: 32px 40px 0;
+    text-align: center;
+  }
+
+  .page-eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-indent: 0.2em;
+    color: var(--ink-soft);
+  }
+
+  .page-date {
+    display: block;
+    margin: 2px 0 0;
+    font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+    font-size: clamp(52px, 15vw, 82px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    color: var(--accent);
+    font-variant-numeric: lining-nums tabular-nums;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .page-rule {
+    flex: none;
+    height: 1px;
+    margin: clamp(12px, 2.2vh, 18px) 40px 0;
+    background: linear-gradient(90deg, rgba(196, 176, 148, 0), rgba(196, 176, 148, 0.75), rgba(196, 176, 148, 0));
+  }
+
+  .page-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    /* 与 .page-head 相同的左右内边距，保证文本区与日期区左右对齐 */
+    padding: 16px 40px 28px;
+  }
+
+  .journal {
+    display: block;
+    flex: 1;
+    width: 100%;
+    /* 撑满内容区，并保证最小可写高度 */
+    min-height: 320px;
+    margin: 0;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #4c4237;
+    font-family: inherit;
+    font-size: clamp(14px, 3.6vw, 16px);
+    line-height: 1.95;
+    letter-spacing: 0.01em;
+    resize: none;
+    outline: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .journal::placeholder {
+    color: rgba(139, 127, 114, 0.62);
+  }
+
+  .journal:focus-visible {
+    box-shadow: inset 0 0 0 1px rgba(181, 101, 74, 0.14);
+  }
+
+  /* 翻页时叠加在纸上的阴影，制造“纸张被掀起”的立体感 */
+  .flip-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: var(--card-radius);
+    background: linear-gradient(180deg, rgba(74, 58, 40, 0.42) 0%, rgba(74, 58, 40, 0.06) 42%, rgba(74, 58, 40, 0) 100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* ===== 底部翻页 ===== */
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: var(--stage-w);
+  }
+
+  .nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 1;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 1px solid rgba(196, 176, 148, 0.65);
+    border-radius: 999px;
+    background: rgba(255, 253, 246, 0.85);
+    color: #6f5f4c;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(130, 106, 76, 0.1);
+    transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease,
+      box-shadow 0.2s ease, opacity 0.2s ease;
+  }
+
+  .nav-btn:hover:not(:disabled) {
+    background: #fffdf7;
+    color: var(--accent);
+    box-shadow: 0 5px 14px rgba(130, 106, 76, 0.16);
+  }
+
+  .nav-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .nav-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .nav-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .nav-arrow {
+    font-size: 13px;
+    opacity: 0.7;
+  }
+
+  /* ===== 状态提示 ===== */
+  .status {
+    min-height: 18px;
+    margin: 0;
+    font-size: 12px;
+    letter-spacing: 0.03em;
+    color: var(--ink-soft);
+    text-align: center;
+    transition: opacity 0.3s ease;
+  }
+
+  .status.is-warn {
+    color: #a2593f;
+  }
+
+  /* ===== 数据来源说明 ===== */
+  .data-source-note {
+    max-width: var(--stage-w);
+    margin: 0;
+    padding: 0 4px;
+    font-size: 11.5px;
+    line-height: 1.7;
+    letter-spacing: 0.02em;
+    color: var(--ink-soft);
+    text-align: center;
+  }
+
+  .data-source-note.is-warn {
+    color: #a2593f;
+  }
+
+  /* ===== 附件链接区（textarea 下方） ===== */
+  .page-attachments {
+    flex: none;
+    margin: 0 40px 14px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(180, 155, 115, 0.42);
+  }
+
+  .page-attachments[hidden] {
+    display: none;
+  }
+
+  .attachments-label {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--ink-soft);
+  }
+
+  .attachments-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .attachment-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    /* 移动端可点击：保证足够的触控高度 */
+    min-height: 40px;
+    max-width: 100%;
+    padding: 0 12px;
+    border: 1px solid rgba(196, 176, 148, 0.62);
+    border-radius: 999px;
+    background: rgba(255, 253, 246, 0.82);
+    color: #7a5a2e;
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-decoration: none;
+    word-break: break-all;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+
+  .attachment-link::before {
+    content: "📎";
+    flex: none;
+    font-size: 12px;
+    opacity: 0.8;
+  }
+
+  .attachment-link:hover {
+    background: #fffdf7;
+    border-color: rgba(181, 101, 74, 0.5);
+    color: var(--accent);
+  }
+
+  .attachment-link:focus-visible {
+    outline: 2px solid rgba(168, 128, 44, 0.75);
+    outline-offset: 2px;
+  }
+
+  /* ===== 独立便签（浮在卡片表面，与日记完全独立） ===== */
+  .note-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    /* 只是定位容器，不吃指针事件；便签本体自己接管 */
+    pointer-events: none;
+  }
+
+  .note {
+    position: absolute;
+    width: var(--note-w, 220px);
+    height: var(--note-h, 160px);
+    display: flex;
+    flex-direction: column;
+    /* 便签纸：浅黄米色 + 横向纸纹 */
+    background:
+      repeating-linear-gradient(0deg, rgba(178, 148, 82, 0.055) 0 1px, transparent 1px 3px),
+      linear-gradient(158deg, #fffde5 0%, #fff9c4 46%, #fdf0a8 100%);
+    border-radius: 6px;
+    padding: 15px 12px 10px;
+    box-shadow:
+      0 2px 4px rgba(122, 98, 40, 0.14),
+      0 10px 22px rgba(122, 98, 40, 0.18);
+    transform: rotate(var(--note-rotate, -2deg));
+    transform-origin: 50% 50%;
+    pointer-events: auto;
+    cursor: grab;
+    /* 触屏上整块便签不参与页面滚动，保证可拖动 */
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: box-shadow 0.2s ease, transform 0.2s ease, opacity 0.3s ease;
+  }
+
+  .note.is-dragging {
+    cursor: grabbing;
+    transform: rotate(var(--note-rotate, -2deg)) scale(1.04);
+    box-shadow:
+      0 4px 8px rgba(122, 98, 40, 0.2),
+      0 18px 34px rgba(122, 98, 40, 0.28);
+  }
+
+  /* 翻页动画期间便签柔化退后，避免两页交叠时抢视线 */
+  .note.is-flipping {
+    opacity: 0.4;
+  }
+
+  .note:focus-visible {
+    outline: 2px solid rgba(168, 128, 44, 0.75);
+    outline-offset: 3px;
+  }
+
+  /* 顶部胶带装饰（同时也是最顺手的拖动把手） */
+  .note-tape {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 66px;
+    height: 18px;
+    margin-left: -33px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(236, 220, 170, 0.6));
+    box-shadow: 0 1px 3px rgba(120, 96, 40, 0.18);
+    transform: rotate(-3deg);
+    /* 可命中：从胶带按下也能拖动（事件冒泡到 .note） */
+    cursor: grab;
+  }
+
+  .note-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+    color: #6b5a2a;
+    font-size: 13px;
+    line-height: 1.7;
+    letter-spacing: 0.01em;
+    white-space: pre-wrap;
+    word-break: break-word;
+    /* 内容区允许触屏纵向滚动；拖动请从胶带/空白处起手 */
+    touch-action: pan-y;
+    user-select: text;
+    -webkit-user-select: text;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(150, 122, 60, 0.35) transparent;
+  }
+
+  .note-body::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .note-body::-webkit-scrollbar-thumb {
+    border-radius: 99px;
+    background: rgba(150, 122, 60, 0.32);
+  }
+
+  .note-body.is-empty::before {
+    content: attr(data-ph);
+    color: rgba(120, 104, 52, 0.52);
+  }
+
+  /* ===== 便签编辑面板 ===== */
+  .note-panel-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(58, 46, 30, 0.32);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+
+  .note-panel-mask.is-open {
+    display: flex;
+  }
+
+  .note-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(92vw, 420px);
+    max-height: min(74vh, 460px);
+    padding: 16px 18px 14px;
+    border-radius: 10px;
+    background:
+      repeating-linear-gradient(0deg, rgba(178, 148, 82, 0.045) 0 1px, transparent 1px 3px),
+      linear-gradient(158deg, #fffde5 0%, #fff9c4 58%, #fdf0a8 100%);
+    box-shadow: 0 18px 50px rgba(60, 48, 24, 0.34);
+    opacity: 0;
+    transform: scale(0.96);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  .note-panel-mask.is-open .note-panel {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .note-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .note-panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #7a6530;
+  }
+
+  .note-panel-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55);
+    color: #7a6530;
+    font-family: inherit;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .note-panel-close:hover {
+    background: rgba(255, 255, 255, 0.85);
+  }
+
+  .note-panel-close:focus-visible {
+    outline: 2px solid rgba(168, 128, 44, 0.75);
+    outline-offset: 2px;
+  }
+
+  .note-panel-input {
+    flex: 1;
+    width: 100%;
+    min-height: 190px;
+    margin: 10px 0 8px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.48);
+    color: #59491f;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.85;
+    letter-spacing: 0.01em;
+    resize: none;
+    outline: none;
+  }
+
+  .note-panel-input::placeholder {
+    color: rgba(120, 104, 52, 0.55);
+  }
+
+  .note-panel-input:focus-visible {
+    box-shadow: inset 0 0 0 1px rgba(168, 128, 44, 0.32);
+  }
+
+  .note-panel-hint {
+    margin: 0;
+    font-size: 11.5px;
+    letter-spacing: 0.03em;
+    color: rgba(122, 101, 48, 0.72);
+    text-align: right;
+  }
+
+  /* ===== 小屏 ===== */
+  @media (max-width: 560px) {
+    :root {
+      /* 窄屏：宽度随屏幕缩放到 92vw；高度跟随视口，保证纸张有足够书写空间 */
+      --stage-w: 92vw;
+      --stage-h: clamp(420px, 66vh, 560px);
+    }
+
+    body {
+      padding: 12px 12px 18px;
+    }
+
+    .day-chip {
+      width: 36px;
+      height: 36px;
+      font-size: 13px;
+    }
+
+    .rings {
+      gap: 11px;
+    }
+
+    /* 窄屏下左右内边距收到 20px */
+    .page-head {
+      padding: 22px 20px 0;
+    }
+
+    .page-rule {
+      margin-left: 20px;
+      margin-right: 20px;
+    }
+
+    .page-body {
+      padding: 12px 20px 22px;
+    }
+
+    /* 附件区在窄屏下跟随 20px 内边距，链接加大触控面积 */
+    .page-attachments {
+      margin-left: 20px;
+      margin-right: 20px;
+      margin-bottom: 12px;
+    }
+
+    .attachment-link {
+      min-height: 44px;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+
+    /* 窄屏：卡片高度跟着视口走，文本区在剩余空间内自适应 */
+    .journal {
+      min-height: 0;
+      height: auto;
+    }
+
+    .nav-btn {
+      min-height: 46px;
+      padding: 0 12px;
+      font-size: 13.5px;
+    }
+
+    /* 移动端便签缩小 */
+    .note {
+      padding: 12px 10px 8px;
+    }
+
+    .note-tape {
+      width: 54px;
+      margin-left: -27px;
+      height: 15px;
+      top: -7px;
+    }
+
+    .note-body {
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    /* 触屏上编辑面板接近全屏 */
+    .note-panel-mask {
+      padding: 12px;
+      align-items: stretch;
+    }
+
+    .note-panel {
+      width: 100%;
+      max-height: none;
+      height: 100%;
+    }
+
+    .note-panel-input {
+      min-height: 0;
+      flex: 1;
+    }
+  }
+
+  /* ===== 减少动画 ===== */
+  @media (prefers-reduced-motion: reduce) {
+    .day-strip {
+      scroll-behavior: auto;
+    }
+
+    .day-chip,
+    .nav-btn,
+    .status,
+    .back-link {
+      transition-duration: 0.01s;
+    }
+
+    .note {
+      transition-duration: 0.01s;
+    }
+
+    .note.is-dragging {
+      transform: rotate(var(--note-rotate, -2deg));
+    }
+
+    .note-panel {
+      transform: none;
+      transition-duration: 0.01s;
+    }
+
+    .note-panel-mask.is-open .note-panel {
+      transform: none;
+    }
+
+    .nav-btn:active:not(:disabled) {
+      transform: none;
+    }
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top-bar">
+      <a class="back-link" href="../index.html">← 返回主页</a>
+      <h1 class="page-title">日历日记</h1>
+      <p class="counter" id="counter">第 1 / 30 天</p>
+    </div>
+
+    <!-- 天数条：1–30，可横向滚动 -->
+    <div class="strip-wrap">
+      <div class="day-strip" id="dayStrip" role="tablist" aria-label="选择日期"></div>
+    </div>
+
+    <!-- 日历主体：带 perspective 的翻页舞台 -->
+    <div class="stage" id="stage" aria-live="polite"></div>
+
+    <!-- 翻页按钮 -->
+    <div class="pager">
+      <button type="button" class="nav-btn" id="prevBtn">
+        <span class="nav-arrow" aria-hidden="true">◀</span> 前一天
+      </button>
+      <button type="button" class="nav-btn" id="nextBtn">
+        后一天 <span class="nav-arrow" aria-hidden="true">▶</span>
+      </button>
+    </div>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <p class="data-source-note" id="dataSourceNote" role="note">
+      线上内容来自 data/diary.json；本地编辑仅保存在当前设备，不会同步。
+    </p>
+
+    <noscript>
+      <p class="status is-warn">这个页面需要 JavaScript 才能翻页和保存内容，请开启后刷新。</p>
+    </noscript>
+  </main>
+
+  <!-- 便签编辑面板：页面内浮层，不用 alert -->
+  <div class="note-panel-mask" id="notePanelMask" aria-hidden="true">
+    <div class="note-panel" role="dialog" aria-modal="true" aria-labelledby="notePanelTitle">
+      <div class="note-panel-head">
+        <span class="note-panel-title" id="notePanelTitle">第 1 天的便签</span>
+        <button type="button" class="note-panel-close" id="notePanelClose" aria-label="关闭便签面板">×</button>
+      </div>
+      <textarea class="note-panel-input" id="notePanelInput" placeholder="写点什么，贴在日历上…" spellcheck="false"></textarea>
+      <p class="note-panel-hint" id="notePanelHint">内容自动保存在本机</p>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+   *  配置区：日常修改只动这里
+   * ===================================================================== */
+  const CONFIG = {
+    // 日历总天数
+    totalDays: 30,
+
+    // 本地存储的 key，换一个就等于换一本全新的日记本
+    storageKey: 'calendar-journal-v1',
+
+    // 初始文本：留空则空白；填写的话，没有存过内容的天会预填这段文字（不会写入存储）
+    initialText: '',
+
+    // 文本框占位提示
+    placeholder: '写下今天的事…',
+
+    // ===== 静态数据源（GitHub Pages 用） =====
+    data: {
+      // 相对 pages/ 目录：calendar.html 在 pages/ 下，所以回退一级到项目根
+      url: '../data/diary.json',
+
+      // 附件链接的基准路径（JSON 里的路径是相对项目根写的 ./attachments/xxx）
+      // 浏览时当前文档在 pages/ 下，需要补一层 ../
+      attachmentBase: '../',
+
+      // 远端数据加载超时（毫秒）
+      timeout: 8000
+    },
+
+    // 输入后自动保存的防抖延迟（毫秒）
+    autosaveDelay: 500,
+
+    // 翻页动画时长（毫秒）与容器透视距离
+    flipDuration: 700,
+    perspective: 2000,
+
+    // ===== 独立便签 =====
+    notes: {
+      // 便签文字（与日记 calendar-journal-v1 完全独立）
+      textKey: 'calendar-notes-v1',
+
+      // 便签位置 { "1": {"x":120,"y":80} }，单位 px，相对卡片左上角
+      posKey: 'calendar-note-pos-v1',
+
+      // 便签尺寸（px）：桌面端与移动端
+      width: 220,
+      height: 160,
+      mobileWidth: 160,
+      mobileHeight: 120,
+
+      // 轻微倾斜角度（deg）
+      rotate: -2,
+
+      // 默认位置：距卡片右边缘 / 下边缘的距离（px）
+      defaultRight: 18,
+      defaultBottom: 18,
+
+      // 拖动判定阈值（px）：小于它算点击，大于等于它算拖动
+      dragThreshold: 5,
+
+      // 输入便签时的自动保存防抖（毫秒）
+      autosaveDelay: 400
+    }
+  };
+
+  /* =====================================================================
+   *  DOM 引用
+   * ===================================================================== */
+  const stripEl = document.getElementById('dayStrip');
+  const stageEl = document.getElementById('stage');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const counterEl = document.getElementById('counter');
+  const statusEl = document.getElementById('status');
+  const dataSourceNoteEl = document.getElementById('dataSourceNote');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // 便签相关 DOM
+  const notePanelMask = document.getElementById('notePanelMask');
+  const notePanelTitle = document.getElementById('notePanelTitle');
+  const notePanelInput = document.getElementById('notePanelInput');
+  const notePanelClose = document.getElementById('notePanelClose');
+  const notePanelHint = document.getElementById('notePanelHint');
+
+  /* =====================================================================
+   *  运行状态
+   * ===================================================================== */
+  const KEY = CONFIG.storageKey;
+  const TOTAL = Math.max(1, Math.min(366, Number(CONFIG.totalDays) || 30));
+
+  let entries = {};          // { "1": "文本", "2": "文本" }
+  let currentDay = 1;
+  let activePage = null;     // 当前可见的 .page
+  let activeJournal = null;  // 当前页的 textarea
+  let isFlipping = false;
+  let saveTimer = 0;
+  let storageOK = true;
+
+  // 便签运行状态
+  let notes = {};            // { "1": "便签文字" }
+  let notePos = {};          // { "1": { x, y } }
+  let noteEl = null;         // 便签 DOM
+  let noteBodyEl = null;     // 便签内容区（可滚动）
+  let noteLayerEl = null;    // 便签定位容器
+  let noteSaveTimer = 0;
+  let panelOpen = false;
+
+  // 静态数据源状态
+  let remoteDiary = {};        // 来自 data/diary.json 的正文
+  let remoteLoaded = false;    // 远端数据是否成功载入
+  let remoteError = '';        // 载入失败原因（用于页面内提示）
+  let localOverrides = {};     // 用户在本机改过的天：{ "3": true }
+
+  stageEl.style.perspective = CONFIG.perspective + 'px';
+
+  /* =====================================================================
+   *  存储
+   * ===================================================================== */
+  function loadEntries() {
+    const result = {};
+    let raw = null;
+
+    try {
+      raw = window.localStorage.getItem(KEY);
+    } catch (err) {
+      storageOK = false;
+      return result;
+    }
+
+    if (!raw) return result;
+
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      return result;
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return result;
+
+    Object.keys(parsed).forEach(function (key) {
+      const day = Number(key);
+      if (!Number.isInteger(day) || day < 1 || day > TOTAL) return;
+      if (typeof parsed[key] !== 'string') return;
+      // 兼容旧数据里留存的空字符串：视为没写过
+      if (parsed[key] === '') return;
+      result[String(day)] = parsed[key];
+    });
+
+    return result;
+  }
+
+  function persist() {
+    if (!storageOK) return false;
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(entries));
+      return true;
+    } catch (err) {
+      // 隐私模式或空间耗尽
+      storageOK = false;
+      updateStatus('storage-error');
+      return false;
+    }
+  }
+
+  function textOf(day) {
+    const key = String(day);
+    const remote = remoteDiary[key];
+    const draft = entries[key];
+
+    const hasRemote = typeof remote === 'string' && remote !== '';
+    const hasDraft = typeof draft === 'string' && draft !== '';
+
+    // 用户在本机改过的天：保留改动，不被远端覆盖（否则切天回来编辑就丢了）
+    if (localOverrides[key]) {
+      return hasDraft ? draft : '';
+    }
+
+    // 严格按需求给的优先级：远端有内容 → 远端；否则本地草稿；否则空白
+    if (hasRemote) return remote;
+    if (hasDraft) return draft;
+
+    return CONFIG.initialText || '';
+  }
+
+  function hasContent(day) {
+    return textOf(day).trim().length > 0;
+  }
+
+  /* =====================================================================
+   *  远端静态数据（data/diary.json）
+   *  - 通过 HTTP(S) 打开时正常读取；
+   *  - 用 file:// 打开或文件缺失时读取失败：不白屏，降级为只用 localStorage，
+   *    并在页面内 + 控制台给出提示。
+   * ===================================================================== */
+  function updateDataSourceNote(state, detail) {
+    if (!dataSourceNoteEl) return;
+
+    dataSourceNoteEl.classList.remove('is-warn');
+
+    if (state === 'loading') {
+      dataSourceNoteEl.textContent = '正在读取线上内容 data/diary.json…';
+      return;
+    }
+
+    if (state === 'remote') {
+      const days = Object.keys(remoteDiary).filter(function (k) {
+        return remoteDiary[k] !== '';
+      }).length;
+      dataSourceNoteEl.textContent =
+        '线上内容来自 data/diary.json（已载入 ' + days + ' 天）；本地编辑仅保存在当前设备，不会同步。';
+      return;
+    }
+
+    // 降级
+    dataSourceNoteEl.classList.add('is-warn');
+    dataSourceNoteEl.textContent =
+      '未能读取 data/diary.json' + (detail ? '（' + detail + '）' : '') +
+      '，已降级为仅使用本机草稿；本地编辑仅保存在当前设备，不会同步。';
+  }
+
+  function normalizeRemote(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+
+    Object.keys(raw).forEach(function (key) {
+      const day = Number(key);
+      if (!Number.isInteger(day) || day < 1 || day > TOTAL) return;
+      const value = raw[key];
+      if (typeof value !== 'string') return;
+      if (value === '') return;
+      out[String(day)] = value;
+    });
+
+    return out;
+  }
+
+  // 远端数据到达时若正在翻页，等这一轮动画结束再重画。
+  // 否则会把正在做动画的页删掉，留下孤儿节点、isFlipping 也可能卡住。
+  let pendingRemoteApply = false;
+
+  function applyRemoteDiary() {
+    if (!activePage) return;
+
+    if (isFlipping) {
+      pendingRemoteApply = true;
+      return;
+    }
+
+    // 重画当前页，让远端内容立刻生效
+    if (activePage.parentNode) activePage.parentNode.removeChild(activePage);
+    mountPage(currentDay);
+    syncStrip();
+    syncPager();
+    syncNote();
+  }
+
+  function flushPendingRemoteApply() {
+    if (!pendingRemoteApply) return;
+    pendingRemoteApply = false;
+    applyRemoteDiary();
+  }
+
+  function loadRemoteDiary() {
+    const url = CONFIG.data && CONFIG.data.url;
+    if (!url) {
+      updateDataSourceNote('fallback', '未配置数据地址');
+      return;
+    }
+
+    if (!window.fetch || location.protocol === 'file:') {
+      remoteError = location.protocol === 'file:' ? '本地 file:// 打开不支持 fetch' : '浏览器不支持 fetch';
+      console.warn('[diary] ' + remoteError + '，已降级为仅使用 localStorage。请用本地服务器或部署到 GitHub Pages 查看线上内容。');
+      updateDataSourceNote('fallback', remoteError);
+      return;
+    }
+
+    updateDataSourceNote('loading');
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutMs = Number(CONFIG.data.timeout) || 8000;
+    const timer = controller
+      ? window.setTimeout(function () { controller.abort(); }, timeoutMs)
+      : 0;
+
+    fetch(url, { cache: 'no-cache', signal: controller ? controller.signal : undefined })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (json) {
+        remoteDiary = normalizeRemote(json);
+        remoteLoaded = true;
+        remoteError = '';
+        updateDataSourceNote('remote');
+        applyRemoteDiary();
+        updateStatus('ready');
+      })
+      .catch(function (err) {
+        remoteError = (err && err.name === 'AbortError') ? '请求超时' : ((err && err.message) || '未知错误');
+        remoteLoaded = false;
+        console.warn('[diary] 读取 ' + url + ' 失败：' + remoteError +
+          '。已降级为仅使用 localStorage 草稿。');
+        updateDataSourceNote('fallback', remoteError);
+      })
+      .then(function () {
+        if (timer) window.clearTimeout(timer);
+      });
+  }
+
+  /* =====================================================================
+   *  状态提示（全部在页面内展示，不用 alert）
+   * ===================================================================== */
+  let statusMode = '';
+
+  function updateStatus(mode) {
+    if (mode) statusMode = mode;
+
+    if (!storageOK) {
+      statusEl.textContent = '本机存储不可用，内容只在本次会话保留';
+      statusEl.classList.add('is-warn');
+      return;
+    }
+
+    statusEl.classList.remove('is-warn');
+
+    if (statusMode === 'typing') {
+      statusEl.textContent = '编辑中…';
+    } else if (statusMode === 'saved') {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      statusEl.textContent = '已自动保存到本机 · ' + hh + ':' + mm;
+    } else if (statusMode === 'cleared') {
+      statusEl.textContent = '已清空这一天的内容';
+    } else {
+      statusEl.textContent = '内容会自动保存在这台设备的浏览器里';
+    }
+  }
+
+  /* =====================================================================
+   *  保存
+   * ===================================================================== */
+  function writeEntry(day, value) {
+    const key = String(day);
+    const text = String(value == null ? '' : value);
+    const remote = remoteDiary[key];
+    const remoteText = typeof remote === 'string' ? remote : '';
+    const sameAsRemote = text === remoteText;
+
+    // 只在“内容确实和线上不一致”时才落到 localStorage。
+    // 否则翻页触发的自动保存会把远端正文原样抄一份进本地存储，
+    // 既占空间，也会让“本地草稿”这个概念变得分不清。
+    if (sameAsRemote) {
+      delete entries[key];
+      delete localOverrides[key];
+    } else if (text.trim() === '' && text.length === 0) {
+      delete entries[key];
+      localOverrides[key] = true;
+    } else {
+      entries[key] = text;
+      localOverrides[key] = true;
+    }
+
+    persistOverrides();
+    refreshChip(day);
+  }
+
+  /* ---- 本机改动标记：哪些天被本地覆盖过 ---- */
+  const OVERRIDE_KEY = 'calendar-journal-overrides-v1';
+  let overrideLoaded = false;
+
+  function loadOverrides() {
+    if (overrideLoaded) return;
+    overrideLoaded = true;
+    try {
+      const raw = window.localStorage.getItem(OVERRIDE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        Object.keys(parsed).forEach(function (k) {
+          if (Number.isInteger(Number(k))) localOverrides[k] = true;
+        });
+      }
+    } catch (err) {
+      /* 损坏就当作没有 */
+    }
+  }
+
+  function persistOverrides() {
+    try {
+      window.localStorage.setItem(OVERRIDE_KEY, JSON.stringify(localOverrides));
+    } catch (err) {
+      /* 忽略：不影响主流程 */
+    }
+  }
+
+  function flushSave() {
+    if (activeJournal) {
+      writeEntry(currentDay, activeJournal.value);
+    }
+    window.clearTimeout(saveTimer);
+    if (persist()) {
+      updateStatus('saved');
+      return true;
+    }
+    return false;
+  }
+
+  function scheduleSave() {
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(function () {
+      if (persist()) updateStatus('saved');
+    }, CONFIG.autosaveDelay);
+  }
+
+  /* =====================================================================
+   *  独立便签
+   *  —— 与日记完全独立：自己的 key、自己的 DOM、自己的保存函数。
+   *  拖动逻辑集中在 onNotePointerDown / onNotePointerMove 里。
+   * ===================================================================== */
+  const NOTE = CONFIG.notes;
+
+  function safeParse(raw) {
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function loadNotes() {
+    const text = {};
+    const pos = {};
+
+    let rawText = null;
+    let rawPos = null;
+    try {
+      rawText = window.localStorage.getItem(NOTE.textKey);
+      rawPos = window.localStorage.getItem(NOTE.posKey);
+    } catch (err) {
+      storageOK = false;
+      return { text: text, pos: pos };
+    }
+
+    const parsedText = safeParse(rawText);
+    if (parsedText && typeof parsedText === 'object' && !Array.isArray(parsedText)) {
+      Object.keys(parsedText).forEach(function (key) {
+        const day = Number(key);
+        if (!Number.isInteger(day) || day < 1 || day > TOTAL) return;
+        if (typeof parsedText[key] !== 'string') return;
+        if (parsedText[key] === '') return;
+        text[String(day)] = parsedText[key];
+      });
+    }
+
+    const parsedPos = safeParse(rawPos);
+    if (parsedPos && typeof parsedPos === 'object' && !Array.isArray(parsedPos)) {
+      Object.keys(parsedPos).forEach(function (key) {
+        const day = Number(key);
+        if (!Number.isInteger(day) || day < 1 || day > TOTAL) return;
+        const item = parsedPos[key];
+        if (!item || typeof item !== 'object') return;
+        const x = Number(item.x);
+        const y = Number(item.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        pos[String(day)] = { x: x, y: y };
+      });
+    }
+
+    return { text: text, pos: pos };
+  }
+
+  function persistNotes() {
+    if (!storageOK) return false;
+    try {
+      window.localStorage.setItem(NOTE.textKey, JSON.stringify(notes));
+      return true;
+    } catch (err) {
+      storageOK = false;
+      updateStatus('storage-error');
+      return false;
+    }
+  }
+
+  function persistNotePos() {
+    if (!storageOK) return false;
+    try {
+      window.localStorage.setItem(NOTE.posKey, JSON.stringify(notePos));
+      return true;
+    } catch (err) {
+      storageOK = false;
+      updateStatus('storage-error');
+      return false;
+    }
+  }
+
+  function noteTextOf(day) {
+    const saved = notes[String(day)];
+    return typeof saved === 'string' ? saved : '';
+  }
+
+  /* ---- 尺寸与位置 ---- */
+  function isNarrowScreen() {
+    return window.innerWidth <= 560;
+  }
+
+  function noteSize() {
+    if (isNarrowScreen()) {
+      return { w: NOTE.mobileWidth, h: NOTE.mobileHeight };
+    }
+    return { w: NOTE.width, h: NOTE.height };
+  }
+
+  function cardRect() {
+    return stageEl.getBoundingClientRect();
+  }
+
+  function clampNotePos(x, y) {
+    const card = cardRect();
+    const size = noteSize();
+    const maxX = Math.max(0, card.width - size.w);
+    const maxY = Math.max(0, card.height - size.h);
+    return {
+      x: Math.min(Math.max(0, x), maxX),
+      y: Math.min(Math.max(0, y), maxY)
+    };
+  }
+
+  function defaultNotePos() {
+    const card = cardRect();
+    const size = noteSize();
+    return clampNotePos(
+      card.width - size.w - NOTE.defaultRight,
+      card.height - size.h - NOTE.defaultBottom
+    );
+  }
+
+  function applyNotePos(x, y) {
+    if (!noteEl) return;
+    const safe = clampNotePos(x, y);
+    noteEl.style.left = safe.x + 'px';
+    noteEl.style.top = safe.y + 'px';
+    return safe;
+  }
+
+  /* ---- DOM 构建 ---- */
+  function buildNoteLayer() {
+    if (noteLayerEl) return;
+
+    noteLayerEl = document.createElement('div');
+    noteLayerEl.className = 'note-layer';
+
+    noteEl = document.createElement('div');
+    noteEl.className = 'note';
+    noteEl.setAttribute('role', 'button');
+    noteEl.setAttribute('tabindex', '0');
+    noteEl.setAttribute('aria-label', '便签，点击编辑，可拖动');
+    noteEl.style.setProperty('--note-w', NOTE.width + 'px');
+    noteEl.style.setProperty('--note-h', NOTE.height + 'px');
+    noteEl.style.setProperty('--note-rotate', NOTE.rotate + 'deg');
+
+    const tape = document.createElement('span');
+    tape.className = 'note-tape';
+    tape.setAttribute('aria-hidden', 'true');
+
+    noteBodyEl = document.createElement('div');
+    noteBodyEl.className = 'note-body';
+    noteBodyEl.dataset.ph = '点我写便签';
+
+    noteEl.appendChild(tape);
+    noteEl.appendChild(noteBodyEl);
+
+    // 键盘可达：回车/空格等同点击
+    noteEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openNotePanel();
+      }
+    });
+
+    // 拖动：按下记状态，move/up 统一由 document 级监听处理（见下方）
+    noteEl.addEventListener('pointerdown', onNotePointerDown);
+
+    // 滚轮只滚便签内部
+    noteEl.addEventListener('wheel', onNoteWheel, { passive: false });
+
+    noteLayerEl.appendChild(noteEl);
+    stageEl.appendChild(noteLayerEl);
+  }
+
+  /* ---- 拖动 ----
+   * 说明：指针捕获在某些环境（含部分 Chromium 变体）并不保证生效，
+   * 一旦指针离开便签本体就收不到 move/up。所以这里同时用 document 级
+   * 监听兜底：pointerdown 记状态，move/up 挂在 document 上，
+   * 这样拖出便签边界、甚至拖到卡片外再回来都不会中断。
+   */
+  let dragState = null;
+
+  function onNotePointerDown(e) {
+    if (panelOpen) return;
+    // 只响应主键 / 触屏
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    // 触屏 + 内容区可滚动时，把纵向手势让给原生滚动，拖动请从胶带或边缘起手
+    if (e.pointerType !== 'mouse' && noteBodyEl && noteBodyEl.contains(e.target)) {
+      if (noteBodyEl.scrollHeight > noteBodyEl.clientHeight + 1) return;
+    }
+
+    const card = cardRect();
+    const current = {
+      x: parseFloat(noteEl.style.left) || 0,
+      y: parseFloat(noteEl.style.top) || 0
+    };
+
+    dragState = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: current.x,
+      originY: current.y,
+      card: { width: card.width, height: card.height },
+      moved: false
+    };
+
+    // 指针捕获：能用就用，失败也无妨（document 监听兜底）
+    try {
+      noteEl.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* 忽略 */
+    }
+
+    // 阻止文本选中与触屏滚动
+    e.preventDefault();
+  }
+
+  function onNotePointerMove(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+
+    if (!dragState.moved) {
+      if (Math.abs(dx) < NOTE.dragThreshold && Math.abs(dy) < NOTE.dragThreshold) return;
+      // 超过阈值：正式进入拖动
+      dragState.moved = true;
+      noteEl.classList.add('is-dragging');
+    }
+
+    // 用记录的卡片尺寸做约束，避免拖动中反复读布局
+    const size = noteSize();
+    const maxX = Math.max(0, dragState.card.width - size.w);
+    const maxY = Math.max(0, dragState.card.height - size.h);
+    const nextX = Math.min(Math.max(0, dragState.originX + dx), maxX);
+    const nextY = Math.min(Math.max(0, dragState.originY + dy), maxY);
+
+    noteEl.style.left = nextX + 'px';
+    noteEl.style.top = nextY + 'px';
+
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function onNotePointerUp(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+
+    const wasDrag = dragState.moved;
+    dragState = null;
+
+    noteEl.classList.remove('is-dragging');
+
+    try {
+      noteEl.releasePointerCapture(e.pointerId);
+    } catch (err) {
+      /* 忽略 */
+    }
+
+    if (wasDrag) {
+      // 拖动结束：落盘位置
+      const x = parseFloat(noteEl.style.left) || 0;
+      const y = parseFloat(noteEl.style.top) || 0;
+      notePos[String(currentDay)] = { x: x, y: y };
+      persistNotePos();
+    } else {
+      // 位移不足阈值 → 视为点击
+      openNotePanel();
+    }
+  }
+
+  // 兜底监听：拖动移出便签范围后仍能跟手，并在任意位置正确收尾
+  document.addEventListener('pointermove', onNotePointerMove, { passive: false });
+  document.addEventListener('pointerup', onNotePointerUp);
+  document.addEventListener('pointercancel', onNotePointerUp);
+
+  /* ---- 滚轮：只在便签内部滚动 ---- */
+  function onNoteWheel(e) {
+    if (!noteBodyEl) return;
+    const canScroll = noteBodyEl.scrollHeight > noteBodyEl.clientHeight + 1;
+    // 阻止冒泡到页面，避免整页跟着滚动
+    e.preventDefault();
+    e.stopPropagation();
+    if (!canScroll) return;
+    noteBodyEl.scrollTop += e.deltaY;
+  }
+
+  /* ---- 便签与当前天同步 ---- */
+  function renderNoteText() {
+    if (!noteBodyEl) return;
+    const text = noteTextOf(currentDay);
+    noteBodyEl.textContent = text;
+    noteBodyEl.classList.toggle('is-empty', text.trim() === '');
+  }
+
+  function applyNoteSize() {
+    if (!noteEl) return;
+    const size = noteSize();
+    noteEl.style.setProperty('--note-w', size.w + 'px');
+    noteEl.style.setProperty('--note-h', size.h + 'px');
+    noteEl.style.setProperty('--note-rotate', NOTE.rotate + 'deg');
+  }
+
+  function syncNote() {
+    if (!noteEl) return;
+    applyNoteSize();
+    renderNoteText();
+
+    const saved = notePos[String(currentDay)];
+    if (saved) {
+      applyNotePos(saved.x, saved.y);
+    } else {
+      const d = defaultNotePos();
+      applyNotePos(d.x, d.y);
+    }
+    noteEl.setAttribute('aria-label', '第 ' + currentDay + ' 天的便签，点击编辑，可拖动');
+  }
+
+  function setNoteFlipping(on) {
+    if (!noteEl) return;
+    noteEl.classList.toggle('is-flipping', !!on);
+  }
+
+  /* ---- 编辑面板 ---- */
+  function openNotePanel() {
+    if (!noteEl || panelOpen) return;
+    panelOpen = true;
+
+    notePanelTitle.textContent = '第 ' + currentDay + ' 天的便签';
+    notePanelInput.value = noteTextOf(currentDay);
+    notePanelMask.classList.add('is-open');
+    notePanelMask.setAttribute('aria-hidden', 'false');
+
+    window.setTimeout(function () {
+      notePanelInput.focus({ preventScroll: true });
+    }, 30);
+  }
+
+  function saveNoteFromPanel(force) {
+    if (!panelOpen && !force) return;
+    const text = notePanelInput.value;
+    const key = String(currentDay);
+    if (text === '') {
+      delete notes[key];
+    } else {
+      notes[key] = text;
+    }
+    persistNotes();
+    renderNoteText();
+  }
+
+  function closeNotePanel() {
+    if (!panelOpen) return;
+    // 关闭时强制保存一次
+    saveNoteFromPanel(true);
+    window.clearTimeout(noteSaveTimer);
+
+    panelOpen = false;
+    notePanelMask.classList.remove('is-open');
+    notePanelMask.setAttribute('aria-hidden', 'true');
+
+    if (noteEl) noteEl.focus({ preventScroll: true });
+  }
+
+  function scheduleNoteSave() {
+    window.clearTimeout(noteSaveTimer);
+    noteSaveTimer = window.setTimeout(function () {
+      if (panelOpen) saveNoteFromPanel(true);
+      if (notePanelHint) notePanelHint.textContent = '已保存';
+    }, NOTE.autosaveDelay);
+  }
+
+  notePanelInput.addEventListener('input', function () {
+    scheduleNoteSave();
+    if (notePanelHint) notePanelHint.textContent = '编辑中…';
+  });
+
+  notePanelClose.addEventListener('click', closeNotePanel);
+
+  // 点击面板外区域关闭
+  notePanelMask.addEventListener('click', function (e) {
+    if (e.target === notePanelMask) closeNotePanel();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && panelOpen) {
+      e.preventDefault();
+      closeNotePanel();
+    }
+  });
+
+  // 窗口尺寸变化：重新套用尺寸并约束位置
+  window.addEventListener('resize', function () {
+    if (!noteEl) return;
+    applyNoteSize();
+    const x = parseFloat(noteEl.style.left) || 0;
+    const y = parseFloat(noteEl.style.top) || 0;
+    applyNotePos(x, y);
+  });
+
+  /* =====================================================================
+   *  天数条
+   * ===================================================================== */
+  function buildStrip() {
+    stripEl.textContent = '';
+
+    for (let day = 1; day <= TOTAL; day += 1) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'day-chip';
+      btn.dataset.day = String(day);
+      btn.textContent = String(day);
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-label', '跳到第 ' + day + ' 天');
+      btn.setAttribute('aria-selected', 'false');
+
+      btn.addEventListener('click', function () {
+        if (isFlipping) return;
+        goToDay(day);
+      });
+
+      stripEl.appendChild(btn);
+    }
+
+    syncStrip();
+  }
+
+  function chipOf(day) {
+    return stripEl.children[day - 1] || null;
+  }
+
+  function refreshChip(day) {
+    const chip = chipOf(day);
+    if (!chip) return;
+    chip.classList.toggle('has-entry', hasContent(day));
+  }
+
+  function syncStrip() {
+    for (let day = 1; day <= TOTAL; day += 1) {
+      const chip = chipOf(day);
+      if (!chip) continue;
+      const active = day === currentDay;
+      chip.classList.toggle('is-active', active);
+      chip.classList.toggle('is-locked', isFlipping);
+      chip.setAttribute('aria-selected', active ? 'true' : 'false');
+      chip.setAttribute('aria-current', active ? 'date' : 'false');
+      chip.classList.toggle('has-entry', hasContent(day));
+    }
+
+    counterEl.textContent = '第 ' + currentDay + ' / ' + TOTAL + ' 天';
+
+    const activeChip = chipOf(currentDay);
+    if (activeChip && typeof activeChip.scrollIntoView === 'function') {
+      activeChip.scrollIntoView({
+        behavior: reduceMotion.matches ? 'auto' : 'smooth',
+        inline: 'center',
+        block: 'nearest'
+      });
+    }
+  }
+
+  /* =====================================================================
+   *  页面的构建
+   * ===================================================================== */
+  function buildRings() {
+    let html = '';
+    for (let i = 0; i < 9; i += 1) html += '<span class="ring"></span>';
+    return html;
+  }
+
+  const RINGS_HTML = buildRings();
+
+  /* =====================================================================
+   *  附件链接解析与渲染
+   *  正文里的 Markdown 链接写法：[文件名](路径)
+   *  只做正则提取 + createElement，绝不使用 innerHTML 渲染正文，避免 XSS。
+   * ===================================================================== */
+  // 匹配 [显示文字](路径)。路径里不允许出现空白和右括号，够用且不易误判。
+  const ATTACHMENT_RE = /\[([^\[\]\n]{1,120})\]\(([^()\s]{1,500})\)/g;
+
+  // 只允许「站内相对路径」与 http(s)，挡掉 javascript: 一类的伪协议
+  function isSafeHref(href) {
+    const value = String(href).trim();
+    if (!value) return false;
+    // 相对路径：不含协议的普通写法
+    if (!/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value)) return true;
+    return /^https?:/i.test(value);
+  }
+
+  function extractAttachments(text) {
+    const list = [];
+    if (!text) return list;
+
+    ATTACHMENT_RE.lastIndex = 0;
+    let m = ATTACHMENT_RE.exec(text);
+    while (m) {
+      const label = m[1].trim();
+      const href = m[2].trim();
+      if (label && isSafeHref(href)) {
+        list.push({ label, href });
+      }
+      m = ATTACHMENT_RE.exec(text);
+    }
+    return list;
+  }
+
+  // 把「相对项目根」的路径换算成「相对当前页面」的路径
+  function resolveAttachmentUrl(href) {
+    if (/^https?:/i.test(href)) return href;
+    const base = (CONFIG.data && CONFIG.data.attachmentBase) || '';
+    // 去掉开头的 ./ ，避免拼成 .././attachments
+    return base + href.replace(/^\.\//, '');
+  }
+
+  function renderAttachments(page, text) {
+    const box = page.querySelector('.page-attachments');
+    const list = page.querySelector('.attachments-list');
+    if (!box || !list) return;
+
+    list.textContent = '';
+
+    const items = extractAttachments(text);
+
+    if (!items.length) {
+      box.hidden = true;
+      return;
+    }
+
+    items.forEach(function (item) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+
+      a.className = 'attachment-link';
+      a.href = resolveAttachmentUrl(item.href);
+      a.target = '_blank';
+      // 新窗口打开时断开 opener 引用
+      a.rel = 'noopener noreferrer';
+      a.textContent = item.label;
+      a.title = item.href;
+
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+
+    box.hidden = false;
+  }
+
+  function createPage(day) {
+    const page = document.createElement('article');
+    page.className = 'page';
+    page.dataset.day = String(day);
+
+    const value = textOf(day);
+
+    page.innerHTML =
+      '<div class="page-sheet">' +
+        '<div class="binding" aria-hidden="true"><div class="rings">' + RINGS_HTML + '</div></div>' +
+        '<header class="page-head">' +
+          '<span class="page-eyebrow">第 ' + day + ' 天 · 共 ' + TOTAL + ' 天</span>' +
+          '<span class="page-date">' + day + '</span>' +
+        '</header>' +
+        '<div class="page-rule" aria-hidden="true"></div>' +
+        '<div class="page-body">' +
+          '<label class="sr-only" for="journal-' + day + '">第 ' + day + ' 天的日记</label>' +
+          '<textarea class="journal" id="journal-' + day + '" rows="8" ' +
+            'placeholder="' + escapeAttr(CONFIG.placeholder) + '" ' +
+            'autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>' +
+        '</div>' +
+        '<div class="page-attachments" hidden>' +
+          '<p class="attachments-label">附件</p>' +
+          '<ul class="attachments-list"></ul>' +
+        '</div>' +
+        '<div class="flip-shade" aria-hidden="true"></div>' +
+      '</div>';
+
+    const journal = page.querySelector('.journal');
+    journal.value = value;
+
+    // 初次渲染附件区
+    renderAttachments(page, value);
+
+    journal.addEventListener('input', function () {
+      writeEntry(day, journal.value);
+      updateStatus('typing');
+      scheduleSave();
+      // 附件区跟随正文里的链接实时更新
+      renderAttachments(page, journal.value);
+    });
+
+    // 输入法与鼠标操作都只留在文本框内，不冒泡成翻页
+    journal.addEventListener('click', function (e) { e.stopPropagation(); });
+    journal.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    journal.addEventListener('dblclick', function (e) { e.stopPropagation(); });
+
+    return page;
+  }
+
+  function escapeAttr(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function mountPage(day) {
+    const page = createPage(day);
+    stageEl.appendChild(page);
+    activePage = page;
+    activeJournal = page.querySelector('.journal');
+    return page;
+  }
+
+  /* =====================================================================
+   *  导航
+   * ===================================================================== */
+  function syncPager() {
+    prevBtn.disabled = isFlipping || currentDay <= 1;
+    nextBtn.disabled = isFlipping || currentDay >= TOTAL;
+    prevBtn.setAttribute('aria-disabled', prevBtn.disabled ? 'true' : 'false');
+    nextBtn.setAttribute('aria-disabled', nextBtn.disabled ? 'true' : 'false');
+  }
+
+  function swapInstant(target) {
+    flushSave();
+
+    if (activePage && activePage.parentNode) activePage.parentNode.removeChild(activePage);
+
+    currentDay = target;
+    mountPage(currentDay);
+    syncStrip();
+    syncPager();
+    syncNote();          // 便签跟随切换：文字与位置都换成这一天的
+    updateStatus('ready');
+  }
+
+  function flipTo(target, direction) {
+    isFlipping = true;
+    syncPager();
+    syncStrip();
+    setNoteFlipping(true);   // 翻页期间便签柔化退后，不参与旋转
+
+    const outgoing = activePage;
+    const incoming = createPage(target);
+    const duration = Math.max(1, Number(CONFIG.flipDuration) || 700);
+    const easing = 'ease-in-out';
+    const isForward = direction === 1;
+
+    // 撕页动作：以顶部装订边为轴，纸的下边缘朝观者掀起、绕过顶部后消失。
+    // scale 随角度同步缩小，精确抵消透视带来的横向拉宽，纸的边界始终不超出舞台。
+    const LIFT_DEG = 92;
+    const restPose = 'rotateX(0deg) scale(1)';
+    const liftedPose = 'rotateX(' + LIFT_DEG + 'deg) scale(0.88)';
+
+    if (isForward) {
+      // 往后翻：旧页盖在上面被掀起撕走，下面的新页逐渐露出
+      outgoing.style.zIndex = '2';
+      incoming.style.zIndex = '1';
+    } else {
+      // 往前翻：新页盖在上面，从装订边翻落下来盖住旧页（动作反向）
+      outgoing.style.zIndex = '1';
+      incoming.style.zIndex = '2';
+    }
+
+    // 入场页先摆好姿态再插入，避免第一帧闪一下。
+    // 注意：不要在这里设 opacity——反向翻页时新页就是主角，透明会让整段动画"看不见"。
+    incoming.style.transform = isForward ? restPose : liftedPose;
+    stageEl.appendChild(incoming);
+
+    const outShade = outgoing.querySelector('.flip-shade');
+    const inShade = incoming.querySelector('.flip-shade');
+
+    // 谁在翻：往后翻翻旧页，往前翻翻新页
+    const flippingPage = isForward ? outgoing : incoming;
+    const flipShade = isForward ? outShade : inShade;
+
+    // 撕页动作：以顶部装订边为轴，纸的下边缘朝观者掀起。
+    // 全程不透明——翻过 90° 后由 backface-visibility 把背面吞掉，纸自然“消失”，
+    // 不需要靠 opacity 收尾，否则两页文字会互相透视。
+    const flipFrames = isForward
+      ? [
+          { transform: restPose },
+          { transform: 'rotateX(' + (LIFT_DEG * 0.4).toFixed(1) + 'deg) scale(0.985)', offset: 0.4 },
+          { transform: 'rotateX(' + (LIFT_DEG * 0.75).toFixed(1) + 'deg) scale(0.94)', offset: 0.75 },
+          { transform: liftedPose }
+        ]
+      : [
+          { transform: liftedPose },
+          { transform: 'rotateX(' + (LIFT_DEG * 0.75).toFixed(1) + 'deg) scale(0.94)', offset: 0.25 },
+          { transform: 'rotateX(' + (LIFT_DEG * 0.4).toFixed(1) + 'deg) scale(0.985)', offset: 0.6 },
+          { transform: restPose }
+        ];
+
+    const flipAnim = flippingPage.animate(flipFrames, {
+      duration: duration,
+      easing: easing,
+      fill: 'forwards'
+    });
+
+    // 翻动页的阴影：掀到中途纸面背光最深，接近立起时最暗
+    const shadeAnim = flipShade.animate(
+      isForward
+        ? [
+            { opacity: 0 },
+            { opacity: 0.5, offset: 0.4 },
+            { opacity: 0.62, offset: 0.8 }
+          ]
+        : [
+            { opacity: 0.55 },
+            { opacity: 0.34, offset: 0.6 },
+            { opacity: 0 }
+          ],
+      { duration: duration, easing: easing, fill: 'forwards' }
+    );
+
+    const anims = [flipAnim, shadeAnim];
+
+    const finish = function () {
+      // 收尾：无论动画是否被打断，都保证状态一致
+      if (outgoing && outgoing.parentNode) outgoing.parentNode.removeChild(outgoing);
+
+      // 清掉 fill: forwards 残留的动画，避免影响后续翻页
+      anims.forEach(function (anim) {
+        try { anim.cancel(); } catch (err) { /* 已被回收 */ }
+      });
+
+      if (incoming.parentNode) {
+        incoming.style.transform = '';
+        incoming.style.opacity = '';
+        incoming.style.zIndex = '';
+      }
+
+      currentDay = target;
+      activePage = incoming;
+      activeJournal = incoming.querySelector('.journal');
+
+      isFlipping = false;
+      syncStrip();
+      syncPager();
+      syncNote();            // 翻页结束后换成新一天的便签
+      setNoteFlipping(false);
+      flushPendingRemoteApply();   // 若远端数据在翻页期间到达，此时补上
+      updateStatus('ready');
+    };
+
+    Promise.all(anims.map(function (anim) {
+      return anim.finished.catch(function () {});
+    })).then(finish, finish);
+  }
+
+  function goToDay(target) {
+    if (isFlipping) return;
+
+    const day = Math.max(1, Math.min(TOTAL, Number(target) || 1));
+    if (day === currentDay) return;
+
+    flushSave();
+
+    if (reduceMotion.matches) {
+      swapInstant(day);
+      return;
+    }
+
+    flipTo(day, day > currentDay ? 1 : -1);
+  }
+
+  /* =====================================================================
+   *  事件绑定
+   * ===================================================================== */
+  prevBtn.addEventListener('click', function () {
+    if (isFlipping) return;
+    goToDay(currentDay - 1);
+  });
+
+  nextBtn.addEventListener('click', function () {
+    if (isFlipping) return;
+    goToDay(currentDay + 1);
+  });
+
+  // 方向键翻页（在文本框内输入、或便签面板打开时不拦截）
+  document.addEventListener('keydown', function (e) {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'TEXTAREA' || tag === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (panelOpen) return;
+    // 焦点在便签上时，方向键留给用户，不翻页
+    if (e.target === noteEl) return;
+
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      goToDay(currentDay - 1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      goToDay(currentDay + 1);
+    }
+  });
+
+  // 离开页面或切到后台时把未落盘的内容补存一次
+  window.addEventListener('pagehide', function () {
+    flushSave();
+    if (panelOpen) saveNoteFromPanel(true);
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') {
+      flushSave();
+      if (panelOpen) saveNoteFromPanel(true);
+    }
+  });
+
+  /* =====================================================================
+   *  启动
+   * ===================================================================== */
+  entries = loadEntries();
+  loadOverrides();
+
+  const loadedNotes = loadNotes();
+  notes = loadedNotes.text;
+  notePos = loadedNotes.pos;
+
+  buildStrip();
+  mountPage(currentDay);
+  buildNoteLayer();
+  syncStrip();
+  syncPager();
+  syncNote();
+  updateStatus('ready');
+
+  // 先渲染本地可见内容，再异步拉取远端数据
+  loadRemoteDiary();
+})();
+</script>
+</body>
+</html>

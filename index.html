@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我的个人网站</title>
+  <meta name="description" content="个人网站入口页，汇总各模块子页面。" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="site-header">
+      <h1 class="site-title">我的个人网站</h1>
+      <p class="site-welcome">欢迎来到我的个人网站，下面是各模块的入口。</p>
+    </header>
+
+    <main>
+      <h2 class="section-label">模块入口</h2>
+      <div class="card-grid">
+        <article class="card">
+          <h3 class="card-name">模块 A</h3>
+          <p class="card-desc">这里是模块 A 的占位描述，后续替换为真实内容。</p>
+          <a class="card-link" href="pages/module-a.html">进入</a>
+        </article>
+
+        <article class="card">
+          <h3 class="card-name">模块 B</h3>
+          <p class="card-desc">这里是模块 B 的占位描述，后续替换为真实内容。</p>
+          <a class="card-link" href="pages/module-b.html">进入</a>
+        </article>
+
+        <article class="card">
+          <h3 class="card-name">模块 C</h3>
+          <p class="card-desc">这里是模块 C 的占位描述，后续替换为真实内容。</p>
+          <a class="card-link" href="pages/module-c.html">进入</a>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p>© <span id="year">2026</span> 我的个人网站 · 占位页面</p>
+    </footer>
+  </div>
+
+  <script>
+    // 仅用于更新页脚年份，无外部依赖。
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

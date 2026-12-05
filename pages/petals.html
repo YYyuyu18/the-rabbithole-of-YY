@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>花瓣占卜 - 我的个人网站</title>
+<meta name="description" content="点击花瓣，看看今天的答案。纯前端小占卜，无需联网。" />
+<meta name="theme-color" content="#FDE8EF" />
+<style>
+  /* ===== 基础 ===== */
+  :root {
+    --ink: #74495a;
+    --ink-soft: #9a7382;
+    --rose: #d98aa8;
+    /* 花朵舞台尺寸：兼顾小屏与矮屏 */
+    --stage: clamp(200px, min(62vw, 40vh), 320px);
+    --petal-w: calc(var(--stage) * 0.30);
+    --petal-h: calc(var(--stage) * 0.40);
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: #fde8ef;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ===== 背景：两层叠加，靠透明度交叉淡入实现渐变过渡 ===== */
+  .bg {
+    position: fixed;
+    inset: 0;
+    background-image: linear-gradient(160deg, #fde8ef 0%, #f8c8d8 100%);
+    opacity: 0;
+    transition: opacity 1s ease;
+    will-change: opacity;
+    pointer-events: none;
+  }
+
+  .bg:first-child {
+    opacity: 1;
+  }
+
+  /* ===== 掉落层：固定定位并裁剪，花瓣下落时不会撑高文档、不会出现滚动条 ===== */
+  .fall-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .fall-layer .petal {
+    position: absolute;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  /* 下落中的花瓣不再接收点击，避免挡住下面还在等待点击的花瓣 */
+  .fall-layer .petal-shape {
+    pointer-events: none;
+  }
+
+  /* ===== 页面骨架 ===== */
+  .page {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(16px, 3.2vh, 30px);
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: clamp(52px, 8vh, 74px) 20px clamp(66px, 10vh, 96px);
+  }
+
+  .back-link {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 10px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
+    color: #8a6272;
+    font-size: 13px;
+    text-decoration: none;
+    transition: background 0.2s ease;
+  }
+
+  .back-link:hover,
+  .back-link:focus-visible {
+    background: rgba(255, 255, 255, 0.85);
+  }
+
+  .site-header {
+    text-align: center;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(22px, 5vw, 30px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-indent: 0.14em;
+    color: #7a4159;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .hint {
+    margin: 10px 0 0;
+    font-size: clamp(12px, 3.2vw, 14px);
+    letter-spacing: 0.06em;
+    color: var(--ink-soft);
+  }
+
+  /* ===== 花朵 ===== */
+  .flower {
+    position: relative;
+    width: var(--stage);
+    height: var(--stage);
+    flex: none;
+  }
+
+  .flower-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  .petals {
+    position: absolute;
+    inset: 0;
+  }
+
+  .flower-core {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 2;
+    width: calc(var(--stage) * 0.2);
+    height: calc(var(--stage) * 0.2);
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, #fffafc 0%, #f9dbe6 55%, #eebdd0 100%);
+    box-shadow: 0 3px 14px rgba(206, 126, 158, 0.28),
+      inset 0 -2px 5px rgba(222, 150, 178, 0.28);
+    transition: opacity 0.6s ease;
+  }
+
+  .flower.is-done .flower-core {
+    opacity: 0;
+  }
+
+  .petal {
+    position: absolute;
+    width: var(--petal-w);
+    height: var(--petal-h);
+    margin-top: calc(var(--petal-h) / -2);
+    margin-left: calc(var(--petal-w) / -2);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    transform-origin: 50% 50%;
+    /* 按钮本身不参与命中测试，只有花瓣图形可点，避免相邻花瓣误触 */
+    pointer-events: none;
+    -webkit-tap-highlight-color: transparent;
+    will-change: transform, opacity;
+  }
+
+  .petal.is-dropped {
+    pointer-events: none;
+  }
+
+  .petal-shape {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: auto;
+    transform: rotate(var(--tilt, 0deg));
+    transform-origin: 50% 50%;
+    transition: filter 0.25s ease, transform 0.25s ease;
+    filter: drop-shadow(0 5px 10px rgba(200, 120, 152, 0.22));
+    cursor: pointer;
+  }
+
+  .petal:hover .petal-shape,
+  .petal:focus-visible .petal-shape {
+    transform: rotate(var(--tilt, 0deg)) scale(1.05);
+    filter: drop-shadow(0 8px 16px rgba(200, 120, 152, 0.32));
+  }
+
+  .petal:focus-visible {
+    outline: 2px solid var(--rose);
+    outline-offset: -4px;
+    border-radius: 46%;
+  }
+
+  /* ===== 字幕 ===== */
+  .caption {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: clamp(44px, 10vh, 92px);
+    z-index: 3;
+    padding: 0 24px;
+    text-align: center;
+    font-size: clamp(15px, 3.8vw, 18px);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    line-height: 1.5;
+    color: #713f52;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95),
+      0 2px 16px rgba(255, 255, 255, 0.85);
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.45s ease, transform 0.45s ease;
+    pointer-events: none;
+  }
+
+  .caption.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ===== 结果 ===== */
+  .result {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    max-width: min(92vw, 420px);
+    padding: clamp(18px, 3vh, 28px) clamp(22px, 6vw, 36px);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.62);
+    box-shadow: 0 14px 36px rgba(198, 128, 158, 0.16);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    text-align: center;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }
+
+  .result[hidden] {
+    display: none;
+  }
+
+  .result.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .result-label {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-indent: 0.22em;
+    color: var(--ink-soft);
+  }
+
+  .result-text {
+    margin: 0;
+    font-size: clamp(20px, 5.4vw, 26px);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #7a3c53;
+  }
+
+  .result-note {
+    margin: 0;
+    font-size: clamp(12px, 3.2vw, 14px);
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+
+  .result-note[hidden] {
+    display: none;
+  }
+
+  .restart {
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f7a8c2 0%, #e58aa9 100%);
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(214, 118, 154, 0.32);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .restart:hover {
+    box-shadow: 0 10px 24px rgba(214, 118, 154, 0.42);
+  }
+
+  .restart:active {
+    transform: scale(0.97);
+  }
+
+  .restart:focus-visible {
+    outline: 2px solid #7a4159;
+    outline-offset: 3px;
+  }
+
+  .noscript {
+    max-width: 32em;
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.72);
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: center;
+  }
+
+  /* ===== 小屏 ===== */
+  @media (max-width: 400px) {
+    :root {
+      --stage: clamp(190px, 76vw, 260px);
+    }
+
+    .caption {
+      bottom: 40px;
+    }
+  }
+
+  /* ===== 减少动画：不做大幅位移，只淡出 ===== */
+  @media (prefers-reduced-motion: reduce) {
+    .bg {
+      transition-duration: 0.2s;
+    }
+
+    .caption {
+      transform: none;
+      transition-duration: 0.15s;
+    }
+
+    .caption.is-visible {
+      transform: none;
+    }
+
+    .result {
+      transform: none;
+      transition-duration: 0.15s;
+    }
+
+    .result,
+    .petal-shape,
+    .flower-core {
+      transition-duration: 0.15s;
+    }
+
+    .restart:active {
+      transform: none;
+    }
+  }
+</style>
+</head>
+<body>
+  <!-- 背景层：两层交替淡入，实现渐变之间的平滑过渡 -->
+  <div class="bg" aria-hidden="true"></div>
+  <div class="bg" aria-hidden="true"></div>
+
+  <a class="back-link" href="../index.html">← 返回主页</a>
+
+  <main class="page">
+    <header class="site-header">
+      <h1>花瓣占卜</h1>
+      <p class="hint" id="hint">点击花瓣，看看答案</p>
+    </header>
+
+    <div class="flower" id="flower">
+      <!-- 花瓣渐变定义，供所有花瓣共用 -->
+      <svg class="flower-defs" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="petalFill" x1="0.25" y1="0" x2="0.6" y2="1">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="45%" stop-color="#ffecf4" />
+            <stop offset="100%" stop-color="#f5bfd5" />
+          </linearGradient>
+          <linearGradient id="petalSheen" x1="0.1" y1="0.1" x2="0.9" y2="0.9">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />
+            <stop offset="55%" stop-color="#ffffff" stop-opacity="0.1" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+          </linearGradient>
+          <path id="petalPath"
+            d="M50 126 C 22 106, 9 80, 11 55 C 13 27, 30 11, 50 5 C 70 11, 87 27, 89 55 C 91 80, 78 106, 50 126 Z" />
+        </defs>
+      </svg>
+
+      <div class="flower-core" aria-hidden="true"></div>
+      <div class="petals" id="petals"></div>
+    </div>
+
+    <section class="result" id="result" role="status" aria-live="polite" hidden>
+      <p class="result-label">占卜结果</p>
+      <p class="result-text" id="resultText"></p>
+      <p class="result-note" id="resultNote"></p>
+      <button type="button" class="restart" id="restart">再占一次</button>
+    </section>
+
+    <noscript>
+      <p class="noscript">这个页面需要 JavaScript 才能显示花瓣。请开启后刷新。</p>
+    </noscript>
+  </main>
+
+  <div class="caption" id="caption" role="status" aria-live="polite"></div>
+
+  <!-- 掉落的飘入这里，固定定位 + 裁剪，避免撑出滚动条 -->
+  <div class="fall-layer" id="fallLayer" aria-hidden="true"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+   *  配置区：日常修改只动这里
+   * ===================================================================== */
+  const CONFIG = {
+    // 花瓣数量（4–8 最好看，代码按 360° / 数量 均匀排列）
+    petalCount: 6,
+
+    // 花瓣中心距离花朵中心的百分比，越大花瓣越往外摊开
+    petalRadiusPercent: 29,
+
+    // 每掉落一片显示一句字幕；数量不必等于花瓣数，会循环取用
+    captions: [
+      '他其实有注意到你',
+      '今天适合主动一点',
+      '答案藏在下一片花瓣里',
+      '别急，好事正在路上',
+      '你比想象中更勇敢',
+      '最后一片，揭晓答案'
+    ],
+
+    // 初始背景（开局和“再占一次”时使用）
+    initialBackground: 'linear-gradient(160deg, #FDE8EF 0%, #F8C8D8 100%)',
+
+    // 每掉落一片依次切换一组，共 6 组，按顺序往下走；用完则循环
+    backgrounds: [
+      'linear-gradient(160deg, #FFF1F7 0%, #EFD3E3 100%)',
+      'linear-gradient(160deg, #FFF2F9 0%, #E9D5F2 100%)',
+      'linear-gradient(160deg, #EDF3FF 0%, #DAD5F6 100%)',
+      'linear-gradient(160deg, #EAF8F1 0%, #CEE8DD 100%)',
+      'linear-gradient(160deg, #FFF5E8 0%, #F5DEC3 100%)',
+      'linear-gradient(160deg, #FDECF5 0%, #E7D1EE 100%)'
+    ],
+
+    // 全部掉完后切换到的背景（留空字符串则停在最后一张）
+    resultBackground: 'linear-gradient(160deg, #FFFAF6 0%, #F9E1EB 100%)',
+
+    // 最终结果：随机取一条，且不会连续两轮重复；加结果就往数组里追加一项
+    results: [
+      { text: '答案是：会', note: '顺着心意走，就很好。' },
+      { text: '答案是：还不到时候', note: '再等等，答案会自己浮出来。' }
+    ],
+
+    // 时间参数（毫秒，resultDelay 除外，是占掉落时长的比例）
+    timing: {
+      fallMin: 1200,       // 掉落动画最短时长
+      fallMax: 1800,       // 掉落动画最长时长
+      captionHold: 1500,   // 字幕停留时长（不含淡入淡出）
+      resultDelay: 0.85    // 最后一片开始掉落后，多久出结果
+    }
+  };
+
+  /* =====================================================================
+   *  DOM 引用
+   * ===================================================================== */
+  const flowerEl = document.getElementById('flower');
+  const petalsEl = document.getElementById('petals');
+  const captionEl = document.getElementById('caption');
+  const hintEl = document.getElementById('hint');
+  const resultEl = document.getElementById('result');
+  const resultTextEl = document.getElementById('resultText');
+  const resultNoteEl = document.getElementById('resultNote');
+  const restartBtn = document.getElementById('restart');
+  const fallLayerEl = document.getElementById('fallLayer');
+  const bgLayers = Array.prototype.slice.call(document.querySelectorAll('.bg'));
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* =====================================================================
+   *  运行状态
+   * ===================================================================== */
+  let droppedCount = 0;
+  let totalPetals = 0;      // 本轮花瓣总数：开局固定，不受掉落出 DOM 影响
+  let captionTimer = 0;
+  let frontBg = 0;          // 当前位于上层的背景层下标
+  let lastResultIndex = -1; // 用于避免连续两轮抽到同一条结果
+
+  const randomBetween = (min, max) => min + Math.random() * (max - min);
+
+  /* =====================================================================
+   *  背景
+   * ===================================================================== */
+  function initBackground() {
+    bgLayers[0].style.backgroundImage = CONFIG.initialBackground;
+    bgLayers[0].style.opacity = '1';
+    bgLayers[1].style.opacity = '0';
+    frontBg = 0;
+  }
+
+  function paintBackground(gradient) {
+    if (!gradient) return;
+
+    const back = (frontBg + 1) % bgLayers.length;
+    const incoming = bgLayers[back];
+    const outgoing = bgLayers[frontBg];
+
+    incoming.style.backgroundImage = gradient;
+    // 先让浏览器把新背景应用上，再改透明度，过渡才会真的播放
+    void incoming.offsetWidth;
+
+    incoming.style.opacity = '1';
+    outgoing.style.opacity = '0';
+    frontBg = back;
+  }
+
+  /* =====================================================================
+   *  花朵：按角度均匀生成花瓣
+   * ===================================================================== */
+  function buildFlower() {
+    petalsEl.textContent = '';
+
+    const count = Math.max(1, Math.min(12, Number(CONFIG.petalCount) || 6));
+    const radius = Number(CONFIG.petalRadiusPercent) || 29;
+    totalPetals = count;
+
+    for (let i = 0; i < count; i += 1) {
+      const angle = (360 / count) * i;             // 0° 在正上方，顺时针排列
+      const rad = (angle * Math.PI) / 180;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'petal';
+      // 以花朵中心为原点，按极坐标摆位
+      btn.style.left = (50 + radius * Math.sin(rad)).toFixed(3) + '%';
+      btn.style.top = (50 - radius * Math.cos(rad)).toFixed(3) + '%';
+      btn.setAttribute('aria-label', '第 ' + (i + 1) + ' 片花瓣，点击占卜');
+
+      // 每片花瓣用同一段 SVG 路径，旋转朝外
+      btn.innerHTML =
+        '<svg class="petal-shape" viewBox="0 0 100 132" style="--tilt:' + angle + 'deg" ' +
+        'aria-hidden="true" focusable="false">' +
+        '<use href="#petalPath" fill="url(#petalFill)"></use>' +
+        '<use href="#petalPath" fill="url(#petalSheen)"></use>' +
+        '</svg>';
+
+      btn.addEventListener('click', function () {
+        onPetalClick(btn);
+      });
+
+      petalsEl.appendChild(btn);
+    }
+  }
+
+  /* =====================================================================
+   *  点击花瓣
+   * ===================================================================== */
+  function onPetalClick(btn) {
+    if (btn.dataset.dropped === '1') return;
+
+    btn.dataset.dropped = '1';
+    btn.classList.add('is-dropped');
+    if (typeof btn.blur === 'function') btn.blur();
+
+    droppedCount += 1;
+
+    // 背景：按序列往后走一格（第 1 片用第 1 组…第 6 片用第 6 组），用完循环
+    paintBackground(CONFIG.backgrounds[(droppedCount - 1) % CONFIG.backgrounds.length]);
+
+    // 字幕：文案用完后循环
+    const captions = CONFIG.captions.length ? CONFIG.captions : [''];
+    showCaption(captions[(droppedCount - 1) % captions.length]);
+
+    // 用开局记下的总数判断最后一片，而不是当前 DOM 里的剩余数量
+    const isLast = droppedCount >= totalPetals;
+    dropPetal(btn, isLast);
+  }
+
+  /* =====================================================================
+   *  掉落动画
+   * ===================================================================== */
+  function dropPetal(btn, isLast) {
+    const reduce = reduceMotion.matches;
+    const rect = btn.getBoundingClientRect();
+
+    const duration = reduce
+      ? 260
+      : randomBetween(CONFIG.timing.fallMin, CONFIG.timing.fallMax);
+
+    // 掉落距离：保证飞出视口底部
+    const travel = Math.max(
+      window.innerHeight - rect.top + rect.height + 24,
+      window.innerHeight * 0.6
+    );
+    // 随机旋转 180–360°，方向也随机
+    const spin = randomBetween(180, 360) * (Math.random() < 0.5 ? -1 : 1);
+    // 随机横向偏移，并限制在屏幕内，避免出现横向滚动条
+    const sway = randomBetween(-1, 1) * Math.min(72, window.innerWidth * 0.16);
+
+    // 把花瓣挪到固定定位的掉落层，并锁定它当前的屏幕位置。
+    // 这样下落时的位移不会撑高文档，页面不会出现滚动条。
+    btn.style.left = rect.left + 'px';
+    btn.style.top = rect.top + 'px';
+    btn.style.width = rect.width + 'px';
+    btn.style.height = rect.height + 'px';
+    fallLayerEl.appendChild(btn);
+
+    // 减少动画时：不做位移和旋转，只淡出
+    const frames = reduce
+      ? [{ opacity: 1 }, { opacity: 0 }]
+      : [
+          { transform: 'translate3d(0, 0, 0) rotate(0deg)', opacity: 1, offset: 0 },
+          {
+            transform: 'translate3d(' + (sway * 0.5).toFixed(1) + 'px, ' +
+              (travel * 0.4).toFixed(1) + 'px, 0) rotate(' + (spin * 0.4).toFixed(1) + 'deg)',
+            opacity: 0.9,
+            offset: 0.4
+          },
+          {
+            transform: 'translate3d(' + (sway * -0.35).toFixed(1) + 'px, ' +
+              (travel * 0.75).toFixed(1) + 'px, 0) rotate(' + (spin * 0.78).toFixed(1) + 'deg)',
+            opacity: 0.4,
+            offset: 0.75
+          },
+          {
+            transform: 'translate3d(' + sway.toFixed(1) + 'px, ' +
+              travel.toFixed(1) + 'px, 0) rotate(' + spin.toFixed(1) + 'deg)',
+            opacity: 0,
+            offset: 1
+          }
+        ];
+
+    const anim = btn.animate(frames, {
+      duration: duration,
+      easing: 'cubic-bezier(0.32, 0.06, 0.44, 1)',
+      fill: 'forwards'
+    });
+
+    const remove = function () {
+      if (btn.parentNode) btn.parentNode.removeChild(btn);
+    };
+
+    if (anim.finished && typeof anim.finished.then === 'function') {
+      anim.finished.then(remove, remove);
+    } else {
+      window.setTimeout(remove, duration + 80);
+    }
+
+    if (isLast) {
+      window.setTimeout(finishRound, duration * CONFIG.timing.resultDelay);
+    }
+  }
+
+  /* =====================================================================
+   *  字幕
+   * ===================================================================== */
+  function showCaption(text) {
+    captionEl.textContent = text;
+    captionEl.classList.remove('is-visible');
+    void captionEl.offsetWidth; // 强制重排，让淡入每次都能重新播放
+    captionEl.classList.add('is-visible');
+
+    window.clearTimeout(captionTimer);
+    captionTimer = window.setTimeout(function () {
+      captionEl.classList.remove('is-visible');
+    }, CONFIG.timing.captionHold);
+  }
+
+  function hideCaption() {
+    window.clearTimeout(captionTimer);
+    captionEl.classList.remove('is-visible');
+    // 等淡出结束后再清空文字，避免残留上一轮的文案
+    window.setTimeout(function () {
+      if (!captionEl.classList.contains('is-visible')) captionEl.textContent = '';
+    }, 480);
+  }
+
+  /* =====================================================================
+   *  结果
+   * ===================================================================== */
+  function pickResult() {
+    const list = CONFIG.results.length ? CONFIG.results : [{ text: '', note: '' }];
+    if (list.length === 1) return list[0];
+
+    let index = Math.floor(Math.random() * list.length);
+    if (index === lastResultIndex) index = (index + 1) % list.length;
+    lastResultIndex = index;
+    return list[index];
+  }
+
+  function finishRound() {
+    const result = pickResult();
+
+    resultTextEl.textContent = result.text || '';
+    resultNoteEl.textContent = result.note || '';
+    resultNoteEl.hidden = !result.note;
+
+    hideCaption();
+    flowerEl.classList.add('is-done');
+    if (hintEl) hintEl.hidden = true;
+
+    paintBackground(CONFIG.resultBackground);
+
+    resultEl.hidden = false;
+    window.requestAnimationFrame(function () {
+      resultEl.classList.add('is-visible');
+    });
+
+    window.setTimeout(function () {
+      restartBtn.focus({ preventScroll: true });
+    }, 160);
+  }
+
+  /* =====================================================================
+   *  重置：重建花瓣、恢复初始背景、清空字幕、计数归零
+   * ===================================================================== */
+  function resetRound() {
+    droppedCount = 0;
+
+    // 清掉可能还在下落中的花瓣，避免新旧两轮混在一起
+    fallLayerEl.textContent = '';
+
+    hideCaption();
+    resultEl.classList.remove('is-visible');
+    resultEl.hidden = true;
+    flowerEl.classList.remove('is-done');
+    if (hintEl) hintEl.hidden = false;
+
+    buildFlower();
+    paintBackground(CONFIG.initialBackground);
+
+    const firstPetal = petalsEl.querySelector('.petal');
+    if (firstPetal) firstPetal.focus({ preventScroll: true });
+  }
+
+  /* =====================================================================
+   *  启动
+   * ===================================================================== */
+  initBackground();
+  buildFlower();
+  restartBtn.addEventListener('click', resetRound);
+})();
+</script>
+</body>
+</html>

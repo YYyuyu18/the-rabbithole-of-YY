@@ -1,0 +1,13 @@
+# 依赖
+node_modules/
+package-lock.json
+
+# 系统/编辑器杂项
+.DS_Store
+Thumbs.db
+*.local
+.vscode/
+.idea/
+
+# 本地预览/临时产物
+site-preview/
