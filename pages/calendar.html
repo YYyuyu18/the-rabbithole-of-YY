@@ -1137,6 +1137,149 @@
     outline-offset: 2px;
   }
 
+  /* =====================================================================
+     时空切换：日历视图 / 博客视图
+     两个视图各自持有独立的天数条、翻页按钮、存储 key，
+     结构完全平行，彼此不共享任何数据。
+     ===================================================================== */
+  .view {
+    /* 切换过渡：淡出 + 缩到 0.9，再淡入回到 1 */
+    transition: opacity 0.28s ease, transform 0.28s ease;
+    transform-origin: 50% 35%;
+  }
+
+  .view.is-leaving {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  .view[hidden] {
+    display: none;
+  }
+
+  .view-calendar,
+  .view-blog {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(14px, 2.6vh, 22px);
+    width: var(--stage-w);
+    margin: 0 auto;
+  }
+
+  /* ===== 博客视图：偏冷的纸张色调，与日历区分 ===== */
+  .view-blog {
+    /* 覆盖纸张与强调色，让卡片呈浅蓝灰 */
+    --paper: #f6f9fc;
+    --paper-deep: #e8eff7;
+    --ink: #33404f;
+    --ink-soft: #6d7d8f;
+    --line: #d6e0ea;
+    --accent: #3f6b95;
+    --accent-soft: #e2ecf6;
+  }
+
+  .view-blog .page-sheet {
+    /* 蓝灰纸纹 + 冷白渐变，覆盖日历的米色纸张 */
+    background:
+      radial-gradient(130% 70% at 50% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 55%),
+      repeating-linear-gradient(0deg, rgba(110, 140, 175, 0.05) 0 1px, transparent 1px 4px),
+      linear-gradient(180deg, #fbfdff 0%, #e9f0f8 100%);
+  }
+
+  .view-blog .binding {
+    background: linear-gradient(180deg, #e3ecf5 0%, #d8e4ef 60%, #eaf1f8 100%);
+    border-bottom-color: rgba(150, 175, 200, 0.34);
+  }
+
+  .view-blog .binding::before {
+    background: linear-gradient(90deg, rgba(110, 140, 175, 0.16), rgba(110, 140, 175, 0.42), rgba(110, 140, 175, 0.16));
+  }
+
+  .view-blog .ring {
+    border-color: rgba(110, 140, 175, 0.55);
+    background: rgba(248, 252, 255, 0.65);
+  }
+
+  .view-blog .page-date {
+    color: #3f6b95;
+  }
+
+  .view-blog .page-rule {
+    background: linear-gradient(90deg, rgba(150, 175, 200, 0), rgba(150, 175, 200, 0.75), rgba(150, 175, 200, 0));
+  }
+
+  .view-blog .journal {
+    color: #2f3c4a;
+  }
+
+  .view-blog .day-chip {
+    border-color: rgba(150, 175, 200, 0.55);
+    background: rgba(250, 253, 255, 0.75);
+    color: #4e6274;
+  }
+
+  .view-blog .day-chip.is-active {
+    background: linear-gradient(160deg, #6191bd 0%, #42709b 100%);
+    color: #f7fbff;
+    box-shadow: 0 4px 12px rgba(66, 112, 155, 0.34);
+  }
+
+  .view-blog .day-chip.has-entry::after {
+    background: #3f6b95;
+  }
+
+  .view-blog .day-chip.is-active.has-entry::after {
+    background: #dceaf7;
+  }
+
+  .view-blog .nav-btn {
+    border-color: rgba(150, 175, 200, 0.68);
+    background: rgba(250, 253, 255, 0.88);
+    color: #4e6274;
+  }
+
+  .view-blog .nav-btn:hover:not(:disabled) {
+    background: #fdfeff;
+    color: #3f6b95;
+  }
+
+  .view-blog .back-link {
+    background: rgba(250, 253, 255, 0.66);
+    border-color: rgba(255, 255, 255, 0.9);
+    color: #4e6274;
+  }
+
+  /* 博客视图的“切回日历”按钮 */
+  .view-switch-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 16px;
+    border: 1px solid rgba(150, 175, 200, 0.7);
+    border-radius: 999px;
+    background: rgba(250, 253, 255, 0.85);
+    color: #3f6b95;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: background 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .view-switch-back:hover {
+    background: #ffffff;
+    box-shadow: 0 4px 12px rgba(100, 130, 165, 0.2);
+  }
+
+  .view-switch-back:focus-visible {
+    outline: 2px solid rgba(63, 107, 149, 0.8);
+    outline-offset: 2px;
+  }
+
   /* ===== 小屏 ===== */
   @media (max-width: 560px) {
     :root {
@@ -1349,6 +1492,16 @@
       transform: none;
     }
 
+    /* 视图切换：不再做淡出/缩放 */
+    .view {
+      transition-duration: 0.01s;
+    }
+
+    .view.is-leaving {
+      opacity: 1;
+      transform: none;
+    }
+
     .nav-btn:active:not(:disabled) {
       transform: none;
     }
@@ -1360,35 +1513,64 @@
   <div class="bg-layer" aria-hidden="true"></div>
 
   <main class="wrap">
-    <div class="top-bar">
-      <a class="back-link" href="../index.html">← 返回主页</a>
-      <h1 class="page-title">日历日记</h1>
-      <p class="counter" id="counter">第 1 / 30 天</p>
+    <!-- ============ 日历视图 ============ -->
+    <div class="view view-calendar" id="viewCalendar">
+      <div class="top-bar">
+        <a class="back-link" href="../index.html">← 返回主页</a>
+        <h1 class="page-title">日历日记</h1>
+        <p class="counter" id="counter">第 1 / 30 天</p>
+      </div>
+
+      <!-- 天数条：1–30，可横向滚动 -->
+      <div class="strip-wrap">
+        <div class="day-strip" id="dayStrip" role="tablist" aria-label="选择日期"></div>
+      </div>
+
+      <!-- 日历主体：带 perspective 的翻页舞台 -->
+      <div class="stage" id="stage" aria-live="polite"></div>
+
+      <!-- 翻页按钮 -->
+      <div class="pager">
+        <button type="button" class="nav-btn" id="prevBtn">
+          <span class="nav-arrow" aria-hidden="true">◀</span> 前一天
+        </button>
+        <button type="button" class="nav-btn" id="nextBtn">
+          后一天 <span class="nav-arrow" aria-hidden="true">▶</span>
+        </button>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+
+      <p class="data-source-note" id="dataSourceNote" role="note">
+        线上内容来自 data/diary.json；本地编辑仅保存在当前设备，不会同步。
+      </p>
     </div>
 
-    <!-- 天数条：1–30，可横向滚动 -->
-    <div class="strip-wrap">
-      <div class="day-strip" id="dayStrip" role="tablist" aria-label="选择日期"></div>
+    <!-- ============ 博客视图 ============ -->
+    <div class="view view-blog" id="viewBlog" hidden>
+      <div class="top-bar">
+        <button type="button" class="view-switch-back" id="backToCalendar">← 切回日历</button>
+        <h1 class="page-title">博客日记</h1>
+        <p class="counter" id="counterBlog">第 1 / 30 天</p>
+      </div>
+
+      <div class="strip-wrap">
+        <div class="day-strip" id="dayStripBlog" role="tablist" aria-label="选择博客日期"></div>
+      </div>
+
+      <div class="stage" id="stageBlog" aria-live="polite"></div>
+
+      <div class="pager">
+        <button type="button" class="nav-btn" id="prevBtnBlog">
+          <span class="nav-arrow" aria-hidden="true">◀</span> 前一天
+        </button>
+        <button type="button" class="nav-btn" id="nextBtnBlog">
+          后一天 <span class="nav-arrow" aria-hidden="true">▶</span>
+        </button>
+      </div>
+
+      <p class="status" id="statusBlog" role="status" aria-live="polite"></p>
     </div>
-
-    <!-- 日历主体：带 perspective 的翻页舞台 -->
-    <div class="stage" id="stage" aria-live="polite"></div>
-
-    <!-- 翻页按钮 -->
-    <div class="pager">
-      <button type="button" class="nav-btn" id="prevBtn">
-        <span class="nav-arrow" aria-hidden="true">◀</span> 前一天
-      </button>
-      <button type="button" class="nav-btn" id="nextBtn">
-        后一天 <span class="nav-arrow" aria-hidden="true">▶</span>
-      </button>
-    </div>
-
-    <p class="status" id="status" role="status" aria-live="polite"></p>
-
-    <p class="data-source-note" id="dataSourceNote" role="note">
-      线上内容来自 data/diary.json；本地编辑仅保存在当前设备，不会同步。
-    </p>
 
     <noscript>
       <p class="status is-warn">这个页面需要 JavaScript 才能翻页和保存内容，请开启后刷新。</p>
@@ -1421,7 +1603,7 @@
       <header class="chat-top">
         <button type="button" class="chat-back" id="chatBack" aria-label="关闭聊天">‹</button>
         <h2 class="chat-title" id="chatTitle">笔友</h2>
-        <button type="button" class="chat-switch" id="chatSwitch" title="切换到另一边">另一边</button>
+        <button type="button" class="chat-switch" id="chatSwitch" title="切换到博客时空">切换时空</button>
       </header>
 
       <div class="chat-scroll" id="chatScroll" role="log" aria-live="polite" aria-label="聊天记录"></div>
@@ -1513,16 +1695,14 @@
   /* =====================================================================
    *  DOM 引用
    * ===================================================================== */
-  const stripEl = document.getElementById('dayStrip');
-  const stageEl = document.getElementById('stage');
-  const prevBtn = document.getElementById('prevBtn');
-  const nextBtn = document.getElementById('nextBtn');
-  const counterEl = document.getElementById('counter');
-  const statusEl = document.getElementById('status');
-  const dataSourceNoteEl = document.getElementById('dataSourceNote');
+  // 视图容器
+  const viewCalendarEl = document.getElementById('viewCalendar');
+  const viewBlogEl = document.getElementById('viewBlog');
+  const backToCalendarBtn = document.getElementById('backToCalendar');
+
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // 便签相关 DOM
+  // 便签相关 DOM（便签只属于日历视图，始终绑定日历舞台）
   const notePanelMask = document.getElementById('notePanelMask');
   const notePanelTitle = document.getElementById('notePanelTitle');
   const notePanelInput = document.getElementById('notePanelInput');
@@ -1539,17 +1719,97 @@
   const chatInput = document.getElementById('chatInput');
 
   /* =====================================================================
-   *  运行状态
+   *  两套视图的状态
+   *  —— 每个视图各自持有 DOM 引用、存储 key、草稿、当前天、翻页状态。
+   *  下面的「活动指针」（let 变量）始终指向当前显示的那个视图，
+   *  切换视图时整组替换，因此所有既有函数无需感知“现在在哪一边”。
    * ===================================================================== */
-  const KEY = CONFIG.storageKey;
   const TOTAL = Math.max(1, Math.min(366, Number(CONFIG.totalDays) || 30));
 
-  let entries = {};          // { "1": "文本", "2": "文本" }
+  function makeView(def) {
+    return {
+      name: def.name,
+      root: def.root,
+      stripEl: document.getElementById(def.stripId),
+      stageEl: document.getElementById(def.stageId),
+      prevBtn: document.getElementById(def.prevId),
+      nextBtn: document.getElementById(def.nextId),
+      counterEl: document.getElementById(def.counterId),
+      statusEl: document.getElementById(def.statusId),
+
+      // 存储：两套完全独立的 key
+      key: def.key,
+      overrideKey: def.overrideKey,
+      overridesLoaded: false,
+
+      // 运行期状态
+      entries: {},
+      overrides: {},
+      currentDay: 1,
+      activePage: null,
+      activeJournal: null,
+      isFlipping: false,
+      saveTimer: 0,
+      statusMode: '',
+      built: false
+    };
+  }
+
+  const VIEWS = {
+    calendar: makeView({
+      name: '日历',
+      root: viewCalendarEl,
+      stripId: 'dayStrip',
+      stageId: 'stage',
+      prevId: 'prevBtn',
+      nextId: 'nextBtn',
+      counterId: 'counter',
+      statusId: 'status',
+      key: CONFIG.storageKey,                       // calendar-journal-v1
+      overrideKey: 'calendar-journal-overrides-v1'
+    }),
+    blog: makeView({
+      name: '博客',
+      root: viewBlogEl,
+      stripId: 'dayStripBlog',
+      stageId: 'stageBlog',
+      prevId: 'prevBtnBlog',
+      nextId: 'nextBtnBlog',
+      counterId: 'counterBlog',
+      statusId: 'statusBlog',
+      key: 'blog-journal-v1',                       // 与日历分开
+      overrideKey: 'blog-journal-overrides-v1'
+    })
+  };
+
+  let activeViewName = 'calendar';
+
+  // ===== 活动指针：所有既有函数都通过这组变量操作“当前视图” =====
+  let stripEl = VIEWS.calendar.stripEl;
+  let stageEl = VIEWS.calendar.stageEl;
+  let prevBtn = VIEWS.calendar.prevBtn;
+  let nextBtn = VIEWS.calendar.nextBtn;
+  let counterEl = VIEWS.calendar.counterEl;
+  let statusEl = VIEWS.calendar.statusEl;
+
+  let KEY = VIEWS.calendar.key;
+  let OVERRIDE_KEY = VIEWS.calendar.overrideKey;
+  let overrideLoaded = false;
+
+  let entries = VIEWS.calendar.entries;
+  let localOverrides = VIEWS.calendar.overrides;
   let currentDay = 1;
   let activePage = null;     // 当前可见的 .page
   let activeJournal = null;  // 当前页的 textarea
   let isFlipping = false;
   let saveTimer = 0;
+  let statusMode = '';
+
+  // 便签始终挂在日历舞台上，不随视图切换
+  const noteStageEl = VIEWS.calendar.stageEl;
+  const dataSourceNoteEl = document.getElementById('dataSourceNote');
+
+  // 实例级共享状态
   let storageOK = true;
 
   // 便签运行状态
@@ -1561,13 +1821,13 @@
   let noteSaveTimer = 0;
   let panelOpen = false;
 
-  // 静态数据源状态
+  // 静态数据源状态（仅日历视图使用）
   let remoteDiary = {};        // 来自 data/diary.json 的正文
   let remoteLoaded = false;    // 远端数据是否成功载入
   let remoteError = '';        // 载入失败原因（用于页面内提示）
-  let localOverrides = {};     // 用户在本机改过的天：{ "3": true }
 
-  stageEl.style.perspective = CONFIG.perspective + 'px';
+  VIEWS.calendar.stageEl.style.perspective = CONFIG.perspective + 'px';
+  VIEWS.blog.stageEl.style.perspective = CONFIG.perspective + 'px';
 
   /* =====================================================================
    *  存储
@@ -1621,7 +1881,8 @@
 
   function textOf(day) {
     const key = String(day);
-    const remote = remoteDiary[key];
+    // 远端 JSON 只服务于日历视图；博客走自己的本地存储
+    const remote = activeViewName === 'calendar' ? remoteDiary[key] : undefined;
     const draft = entries[key];
 
     const hasRemote = typeof remote === 'string' && remote !== '';
@@ -1767,8 +2028,6 @@
   /* =====================================================================
    *  状态提示（全部在页面内展示，不用 alert）
    * ===================================================================== */
-  let statusMode = '';
-
   function updateStatus(mode) {
     if (mode) statusMode = mode;
 
@@ -1822,10 +2081,7 @@
     refreshChip(day);
   }
 
-  /* ---- 本机改动标记：哪些天被本地覆盖过 ---- */
-  const OVERRIDE_KEY = 'calendar-journal-overrides-v1';
-  let overrideLoaded = false;
-
+  /* ---- 本机改动标记：哪些天被本地覆盖过（每个视图一套）---- */
   function loadOverrides() {
     if (overrideLoaded) return;
     overrideLoaded = true;
@@ -1970,7 +2226,8 @@
   }
 
   function cardRect() {
-    return stageEl.getBoundingClientRect();
+    // 便签始终属于日历视图，用固定的日历舞台测量
+    return noteStageEl.getBoundingClientRect();
   }
 
   function clampNotePos(x, y) {
@@ -2043,7 +2300,7 @@
     noteEl.addEventListener('wheel', onNoteWheel, { passive: false });
 
     noteLayerEl.appendChild(noteEl);
-    stageEl.appendChild(noteLayerEl);
+    noteStageEl.appendChild(noteLayerEl);
   }
 
   /* ---- 拖动 ----
@@ -2162,6 +2419,7 @@
   /* ---- 便签与当前天同步 ---- */
   function renderNoteText() {
     if (!noteBodyEl) return;
+    if (activeViewName !== 'calendar') return;
     const text = noteTextOf(currentDay);
     noteBodyEl.textContent = text;
     noteBodyEl.classList.toggle('is-empty', text.trim() === '');
@@ -2176,6 +2434,8 @@
   }
 
   function syncNote() {
+    // 便签只属于日历视图；切到博客时不要重算位置（舞台被隐藏，尺寸为 0）
+    if (activeViewName !== 'calendar') return;
     if (!noteEl) return;
     applyNoteSize();
     renderNoteText();
@@ -2191,6 +2451,7 @@
   }
 
   function setNoteFlipping(on) {
+    if (activeViewName !== 'calendar') return;
     if (!noteEl) return;
     noteEl.classList.toggle('is-flipping', !!on);
   }
@@ -2382,19 +2643,22 @@
     chatInput.focus();
   });
 
-  // “另一边”：触发全局事件，交给后续逻辑处理
+  // “切换时空”：在日历与博客之间切换
   chatSwitch.addEventListener('click', function () {
-    // 供外部监听：window.addEventListener('chat:switch-side', ...)
+    // 保留全局事件，方便外部扩展
     window.dispatchEvent(new CustomEvent('chat:switch-side', {
-      detail: { title: CHAT.title, from: 'calendar' }
+      detail: { title: CHAT.title, from: activeViewName, to: activeViewName === 'calendar' ? 'blog' : 'calendar' }
     }));
+    switchView(activeViewName === 'calendar' ? 'blog' : 'calendar');
   });
 
   /* =====================================================================
    *  天数条
+   *  —— 每个视图各建一条，用同一份逻辑参数化。
    * ===================================================================== */
-  function buildStrip() {
-    stripEl.textContent = '';
+  function buildStripFor(view) {
+    const strip = view.stripEl;
+    strip.textContent = '';
 
     for (let day = 1; day <= TOTAL; day += 1) {
       const btn = document.createElement('button');
@@ -2407,13 +2671,20 @@
       btn.setAttribute('aria-selected', 'false');
 
       btn.addEventListener('click', function () {
+        // 只有当前活动视图的天数条可以翻页
+        if (VIEWS[activeViewName] !== view) return;
         if (isFlipping) return;
         goToDay(day);
       });
 
-      stripEl.appendChild(btn);
+      strip.appendChild(btn);
     }
 
+    view.built = true;
+  }
+
+  function buildStrip() {
+    buildStripFor(VIEWS[activeViewName]);
     syncStrip();
   }
 
@@ -2759,15 +3030,25 @@
   /* =====================================================================
    *  事件绑定
    * ===================================================================== */
-  prevBtn.addEventListener('click', function () {
-    if (isFlipping) return;
-    goToDay(currentDay - 1);
-  });
+  // 每个视图的翻页按钮各自绑定一次。
+  // 注意：不能在启动时只绑定日历那一对——切换视图后活动指针会指向另一对按钮，
+  // 它们必须也有监听器，否则博客视图的翻页会完全没反应。
+  function bindPagerButtons(view) {
+    view.prevBtn.addEventListener('click', function () {
+      if (VIEWS[activeViewName] !== view) return;
+      if (isFlipping) return;
+      goToDay(currentDay - 1);
+    });
 
-  nextBtn.addEventListener('click', function () {
-    if (isFlipping) return;
-    goToDay(currentDay + 1);
-  });
+    view.nextBtn.addEventListener('click', function () {
+      if (VIEWS[activeViewName] !== view) return;
+      if (isFlipping) return;
+      goToDay(currentDay + 1);
+    });
+  }
+
+  bindPagerButtons(VIEWS.calendar);
+  bindPagerButtons(VIEWS.blog);
 
   // 方向键翻页（在文本框内输入、或便签面板打开时不拦截）
   document.addEventListener('keydown', function (e) {
@@ -2800,6 +3081,190 @@
   });
 
   /* =====================================================================
+   *  视图切换：日历 ↔ 博客
+   *  —— 两个视图的状态各自保存在 VIEWS 里。
+   *  切换时先把当前视图“落盘 + 存状态”，再把活动指针整组指向目标视图，
+   *  然后重建/刷新目标视图。这样所有既有函数（翻页、保存、天数条）
+   *  都不用改成“带视图参数”，它们只认当前这组指针。
+   * ===================================================================== */
+
+  // 把活动指针当前持有的状态写回它所属的视图对象
+  function captureActiveViewState() {
+    const v = VIEWS[activeViewName];
+    if (!v) return;
+    v.entries = entries;
+    v.overrides = localOverrides;
+    v.currentDay = currentDay;
+    v.activePage = activePage;
+    v.activeJournal = activeJournal;
+    v.isFlipping = isFlipping;
+    v.saveTimer = saveTimer;
+    v.statusMode = statusMode;
+  }
+
+  // 把某个视图的状态装载到活动指针上
+  function adoptViewState(name) {
+    const v = VIEWS[name];
+    activeViewName = name;
+
+    stripEl = v.stripEl;
+    stageEl = v.stageEl;
+    prevBtn = v.prevBtn;
+    nextBtn = v.nextBtn;
+    counterEl = v.counterEl;
+    statusEl = v.statusEl;
+
+    KEY = v.key;
+    OVERRIDE_KEY = v.overrideKey;
+    overrideLoaded = v.overridesLoaded;
+
+    entries = v.entries;
+    localOverrides = v.overrides;
+    currentDay = v.currentDay;
+    activePage = v.activePage;
+    activeJournal = v.activeJournal;
+    isFlipping = v.isFlipping;
+    saveTimer = v.saveTimer;
+    statusMode = v.statusMode;
+  }
+
+  let switchingView = false;
+
+  function switchView(target) {
+    if (switchingView) return;
+    if (target === activeViewName) return;
+    if (!VIEWS[target]) return;
+
+    switchingView = true;
+
+    // 1) 关掉手机面板
+    closeChat();
+
+    // 2) 保存当前视图
+    flushSave();
+    captureActiveViewState();
+
+    const from = VIEWS[activeViewName];
+    const to = VIEWS[target];
+
+    // 3) 先确保目标视图有数据与骨架
+    ensureViewReady(target);
+
+    // 4) 动画：淡出当前 → 切换 → 淡入目标
+    const doSwap = function () {
+      from.root.hidden = true;
+      from.root.classList.remove('is-leaving');
+
+      to.root.hidden = false;
+      // 先设成 leaving 再移除，触发淡入
+      to.root.classList.add('is-leaving');
+      void to.root.offsetWidth;
+
+      adoptViewState(target);
+
+      syncStrip();
+      syncPager();
+      syncNote();
+      updateStatus('ready');
+
+      requestAnimationFrame(function () {
+        to.root.classList.remove('is-leaving');
+        switchingView = false;
+      });
+    };
+
+    if (reduceMotion.matches) {
+      // 减少动画：直接切换
+      from.root.hidden = true;
+      from.root.classList.remove('is-leaving');
+      to.root.hidden = false;
+      to.root.classList.remove('is-leaving');
+      adoptViewState(target);
+      syncStrip();
+      syncPager();
+      syncNote();
+      updateStatus('ready');
+      switchingView = false;
+      return;
+    }
+
+    from.root.classList.add('is-leaving');
+    window.setTimeout(doSwap, 280);
+  }
+
+  // 确保目标视图已装载数据、已建好天数条与首页
+  function ensureViewReady(name) {
+    const v = VIEWS[name];
+    if (v.loaded) return;
+
+    // 完整备份活动状态（含 activeViewName / 页面 / 当前天）
+    const backup = {
+      viewName: activeViewName,
+      stripEl: stripEl, stageEl: stageEl, prevBtn: prevBtn, nextBtn: nextBtn,
+      counterEl: counterEl, statusEl: statusEl,
+      KEY: KEY, OVERRIDE_KEY: OVERRIDE_KEY, overrideLoaded: overrideLoaded,
+      entries: entries, localOverrides: localOverrides,
+      currentDay: currentDay, activePage: activePage, activeJournal: activeJournal,
+      isFlipping: isFlipping, statusMode: statusMode
+    };
+
+    // 临时把上下文切到目标视图，让 loadEntries/createPage/textOf 都作用于它
+    activeViewName = name;
+    stripEl = v.stripEl;
+    stageEl = v.stageEl;
+    prevBtn = v.prevBtn;
+    nextBtn = v.nextBtn;
+    counterEl = v.counterEl;
+    statusEl = v.statusEl;
+    KEY = v.key;
+    OVERRIDE_KEY = v.overrideKey;
+
+    entries = loadEntries();
+    localOverrides = {};
+    overrideLoaded = false;
+    loadOverrides();
+
+    currentDay = v.currentDay || 1;
+    activePage = null;
+    activeJournal = null;
+    statusMode = '';
+
+    v.entries = entries;
+    v.overrides = localOverrides;
+    v.overridesLoaded = overrideLoaded;
+    v.statusMode = '';
+
+    if (!v.built) {
+      buildStripFor(v);
+      v.built = true;
+    }
+
+    // 画该视图的第一页（此时 activeViewName 已是目标视图）
+    mountPage(currentDay);
+    v.currentDay = currentDay;
+    v.activePage = activePage;
+    v.activeJournal = activeJournal;
+
+    // 还原活动状态
+    activeViewName = backup.viewName;
+    stripEl = backup.stripEl; stageEl = backup.stageEl;
+    prevBtn = backup.prevBtn; nextBtn = backup.nextBtn;
+    counterEl = backup.counterEl; statusEl = backup.statusEl;
+    KEY = backup.KEY; OVERRIDE_KEY = backup.OVERRIDE_KEY;
+    overrideLoaded = backup.overrideLoaded;
+    entries = backup.entries; localOverrides = backup.localOverrides;
+    currentDay = backup.currentDay; activePage = backup.activePage;
+    activeJournal = backup.activeJournal;
+    isFlipping = backup.isFlipping; statusMode = backup.statusMode;
+
+    v.loaded = true;
+  }
+
+  backToCalendarBtn.addEventListener('click', function () {
+    switchView('calendar');
+  });
+
+  /* =====================================================================
    *  启动
    * ===================================================================== */
   entries = loadEntries();
@@ -2816,6 +3281,16 @@
   syncPager();
   syncNote();
   updateStatus('ready');
+
+  // 登记日历视图的初始状态，供切换时保存/恢复
+  VIEWS.calendar.entries = entries;
+  VIEWS.calendar.overrides = localOverrides;
+  VIEWS.calendar.overridesLoaded = overrideLoaded;
+  VIEWS.calendar.currentDay = currentDay;
+  VIEWS.calendar.activePage = activePage;
+  VIEWS.calendar.activeJournal = activeJournal;
+  VIEWS.calendar.built = true;
+  VIEWS.calendar.loaded = true;
 
   // 先渲染本地可见内容，再异步拉取远端数据
   loadRemoteDiary();
