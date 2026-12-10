@@ -1157,8 +1157,7 @@
     display: none;
   }
 
-  .view-calendar,
-  .view-blog {
+  .view-calendar {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1167,117 +1166,546 @@
     margin: 0 auto;
   }
 
-  /* ===== 博客视图：偏冷的纸张色调，与日历区分 ===== */
+  /* =====================================================================
+     博客视图：2008 年 Web 2.0 复古风格
+     —— 两栏布局（主内容 + 250px 侧边栏）、蓝色渐变顶栏、
+        3D outset 按钮、宋体小字、米白文章框、像素计数器。
+        只改外观，不动任何 JS 逻辑（天数/翻页/blog-journal-v1）。
+     ===================================================================== */
   .view-blog {
-    /* 覆盖纸张与强调色，让卡片呈浅蓝灰 */
-    --paper: #f6f9fc;
-    --paper-deep: #e8eff7;
-    --ink: #33404f;
-    --ink-soft: #6d7d8f;
-    --line: #d6e0ea;
-    --accent: #3f6b95;
-    --accent-soft: #e2ecf6;
+    width: min(96vw, 980px);
+    margin: 0 auto;
+    font-family: Verdana, Tahoma, "宋体", SimSun, "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    color: #333333;
+    /* 浅灰底 + 极淡网格线（Web 2.0 常见背景） */
+    background-color: #e9e9e9;
+    background-image:
+      linear-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+    background-size: 20px 20px;
+    border: 1px solid #a9a9a9;
   }
 
-  .view-blog .page-sheet {
-    /* 蓝灰纸纹 + 冷白渐变，覆盖日历的米色纸张 */
-    background:
-      radial-gradient(130% 70% at 50% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 55%),
-      repeating-linear-gradient(0deg, rgba(110, 140, 175, 0.05) 0 1px, transparent 1px 4px),
-      linear-gradient(180deg, #fbfdff 0%, #e9f0f8 100%);
+  /* ===== 顶栏：深蓝渐变 ===== */
+  .blog-header {
+    position: relative;
+    padding: 14px 16px 12px;
+    background: linear-gradient(180deg, #336699 0%, #4a7fb5 55%, #6699cc 100%);
+    border-bottom: 1px solid #1f4a73;
   }
 
-  .view-blog .binding {
-    background: linear-gradient(180deg, #e3ecf5 0%, #d8e4ef 60%, #eaf1f8 100%);
-    border-bottom-color: rgba(150, 175, 200, 0.34);
+  .blog-title {
+    margin: 0;
+    /* 右上角有绝对定位的「切回日历」按钮，右侧留出空间避免压字 */
+    padding-right: 104px;
+    font-family: "微软雅黑", "Microsoft YaHei", Verdana, Tahoma, sans-serif;
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: 0.02em;
+    color: #ffffff;
+    /* 标题发光：白描边 + 深色投影 */
+    text-shadow: 1px 1px 0 #1a3a5c, 0 0 8px rgba(255, 255, 255, 0.45);
   }
 
-  .view-blog .binding::before {
-    background: linear-gradient(90deg, rgba(110, 140, 175, 0.16), rgba(110, 140, 175, 0.42), rgba(110, 140, 175, 0.16));
+  .blog-sub {
+    margin: 4px 0 0;
+    font-size: 11px;
+    color: #d5e7f8;
+    text-shadow: 1px 1px 0 #23496e;
   }
 
-  .view-blog .ring {
-    border-color: rgba(110, 140, 175, 0.55);
-    background: rgba(248, 252, 255, 0.65);
-  }
-
-  .view-blog .page-date {
-    color: #3f6b95;
-  }
-
-  .view-blog .page-rule {
-    background: linear-gradient(90deg, rgba(150, 175, 200, 0), rgba(150, 175, 200, 0.75), rgba(150, 175, 200, 0));
-  }
-
-  .view-blog .journal {
-    color: #2f3c4a;
-  }
-
-  .view-blog .day-chip {
-    border-color: rgba(150, 175, 200, 0.55);
-    background: rgba(250, 253, 255, 0.75);
-    color: #4e6274;
-  }
-
-  .view-blog .day-chip.is-active {
-    background: linear-gradient(160deg, #6191bd 0%, #42709b 100%);
-    color: #f7fbff;
-    box-shadow: 0 4px 12px rgba(66, 112, 155, 0.34);
-  }
-
-  .view-blog .day-chip.has-entry::after {
-    background: #3f6b95;
-  }
-
-  .view-blog .day-chip.is-active.has-entry::after {
-    background: #dceaf7;
-  }
-
-  .view-blog .nav-btn {
-    border-color: rgba(150, 175, 200, 0.68);
-    background: rgba(250, 253, 255, 0.88);
-    color: #4e6274;
-  }
-
-  .view-blog .nav-btn:hover:not(:disabled) {
-    background: #fdfeff;
-    color: #3f6b95;
-  }
-
-  .view-blog .back-link {
-    background: rgba(250, 253, 255, 0.66);
-    border-color: rgba(255, 255, 255, 0.9);
-    color: #4e6274;
-  }
-
-  /* 博客视图的“切回日历”按钮 */
+  /* 切回日历：复古小按钮，放在顶栏右上角 */
   .view-switch-back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 38px;
-    padding: 0 16px;
-    border: 1px solid rgba(150, 175, 200, 0.7);
-    border-radius: 999px;
-    background: rgba(250, 253, 255, 0.85);
-    color: #3f6b95;
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    min-height: 0;
+    padding: 3px 9px;
+    border: 2px outset #d4d0c8;
+    border-radius: 0;
+    background: linear-gradient(180deg, #fefefe 0%, #dcdcdc 45%, #b9b9b9 100%);
+    color: #113355;
+    font-family: Verdana, Tahoma, "宋体", SimSun, sans-serif;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0;
     cursor: pointer;
-    transition: background 0.16s ease, box-shadow 0.16s ease;
+    /* 关键：不要平滑过渡，瞬间变色 */
+    transition: none;
   }
 
   .view-switch-back:hover {
-    background: #ffffff;
-    box-shadow: 0 4px 12px rgba(100, 130, 165, 0.2);
+    background: #ffd76e;
+    color: #a00000;
+    box-shadow: none;
+  }
+
+  .view-switch-back:active {
+    border-style: inset;
   }
 
   .view-switch-back:focus-visible {
-    outline: 2px solid rgba(63, 107, 149, 0.8);
-    outline-offset: 2px;
+    outline: 1px dotted #ffffff;
+    outline-offset: 1px;
+  }
+
+  /* ===== 两栏主体 ===== */
+  .blog-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .blog-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .blog-sidebar {
+    flex: none;
+    width: 250px;
+  }
+
+  /* ===== 文章框 ===== */
+  .blog-post {
+    background: #ffffff;
+    border: 1px solid #a9a9a9;
+    margin-bottom: 10px;
+  }
+
+  .blog-post-head {
+    padding: 7px 10px 6px;
+    background: linear-gradient(180deg, #eaf1f9 0%, #cfe0f0 100%);
+    border-bottom: 1px solid #a9c4dd;
+  }
+
+  .blog-post-title {
+    margin: 0;
+    font-family: "微软雅黑", "Microsoft YaHei", Verdana, sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    color: #1f4a73;
+    text-shadow: 0 1px 0 #ffffff;
+  }
+
+  .blog-post-meta {
+    margin: 3px 0 0;
+    font-size: 10.5px;
+    color: #6b7b8b;
+    letter-spacing: 0;
+  }
+
+  .blog-post-meta .meta-sep {
+    margin: 0 5px;
+    color: #9aa8b6;
+  }
+
+  /* 舞台改成正文容器：去掉圆角阴影与固定纸张感 */
+  .view-blog .stage {
+    width: 100%;
+    height: clamp(380px, 56vh, 600px);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    perspective: 1600px;
+  }
+
+  .view-blog .page-sheet {
+    background: #ffffff;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* 博客不显示挂环装订条与大号日期，改用文章头部的标题与元信息 */
+  .view-blog .binding,
+  .view-blog .page-head,
+  .view-blog .page-rule {
+    display: none;
+  }
+
+  .view-blog .page-body {
+    padding: 10px;
+  }
+
+  /* 老式凹陷文本框 */
+  .view-blog .journal {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 6px 8px;
+    border: 1px inset #cccccc;
+    border-radius: 0;
+    background: #fdfdfd;
+    color: #333333;
+    font-family: Verdana, Tahoma, "宋体", SimSun, "微软雅黑", sans-serif;
+    font-size: 12px;
+    line-height: 1.75;
+    letter-spacing: 0;
+    box-shadow: none;
+    outline: none;
+  }
+
+  .view-blog .journal::placeholder {
+    color: #999999;
+  }
+
+  .view-blog .journal:focus-visible {
+    box-shadow: none;
+    border-color: #7f9db9;
+  }
+
+  /* 附件区也用老式样式 */
+  .view-blog .page-attachments {
+    margin: 0 10px 8px;
+    padding-top: 6px;
+    border-top: 1px dashed #c0c0c0;
+  }
+
+  .view-blog .attachments-label {
+    font-size: 10px;
+    letter-spacing: 0;
+    color: #666666;
+  }
+
+  .view-blog .attachment-link {
+    min-height: 0;
+    padding: 1px 6px;
+    border: 1px solid #a9c4dd;
+    border-radius: 0;
+    background: #eef4fa;
+    color: #1f4a73;
+    font-size: 11px;
+    transition: none;
+  }
+
+  .view-blog .attachment-link::before {
+    content: "";
+    display: none;
+  }
+
+  .view-blog .attachment-link:hover {
+    background: #fff3c4;
+    color: #a00000;
+    border-color: #d9b451;
+  }
+
+  /* ===== 翻页按钮：90 年代灰色立体小方块 ===== */
+  .view-blog .pager {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .view-blog .nav-btn {
+    flex: none;
+    min-height: 0;
+    padding: 3px 10px;
+    border: 2px outset #d4d0c8;
+    border-radius: 0;
+    background: linear-gradient(180deg, #fefefe 0%, #e2e2e2 50%, #bfbfbf 100%);
+    color: #333333;
+    font-family: Verdana, Tahoma, "宋体", SimSun, sans-serif;
+    font-size: 11px;
+    font-weight: normal;
+    letter-spacing: 0;
+    box-shadow: none;
+    /* 不要平滑过渡 */
+    transition: none;
+  }
+
+  .view-blog .nav-btn:hover:not(:disabled) {
+    background: #ffd76e;
+    color: #a00000;
+    box-shadow: none;
+  }
+
+  .view-blog .nav-btn:active:not(:disabled) {
+    border-style: inset;
+    transform: none;
+  }
+
+  .view-blog .nav-btn:disabled {
+    color: #999999;
+    opacity: 1;
+    background: #e8e8e8;
+  }
+
+  .view-blog .nav-arrow {
+    display: none;
+  }
+
+  /* 博客状态行 */
+  .view-blog .status {
+    min-height: 14px;
+    margin: 6px 0 10px;
+    font-size: 10.5px;
+    letter-spacing: 0;
+    color: #6b7b8b;
+    text-align: left;
+  }
+
+  /* ===== 侧边栏模块 ===== */
+  .blog-module {
+    margin-bottom: 10px;
+    background: #ffffff;
+    border: 1px solid #a9a9a9;
+  }
+
+  .blog-module-title {
+    margin: 0;
+    padding: 5px 8px;
+    background: linear-gradient(180deg, #6699cc 0%, #336699 100%);
+    border-bottom: 1px solid #1f4a73;
+    color: #ffffff;
+    font-family: "微软雅黑", "Microsoft YaHei", Verdana, sans-serif;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 0.02em;
+    text-shadow: 1px 1px 0 #1a3a5c;
+  }
+
+  .blog-module-body {
+    padding: 8px;
+    font-size: 11px;
+    line-height: 1.7;
+    color: #444444;
+  }
+
+  /* 迷你 30 天日历：把天数条改成 7 列网格 */
+  .view-blog .strip-wrap {
+    width: 100%;
+  }
+
+  .view-blog .day-strip {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    width: 100%;
+    padding: 0;
+    overflow: visible;
+    scroll-behavior: auto;
+    scrollbar-width: none;
+  }
+
+  .view-blog .day-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .view-blog .day-chip {
+    width: auto;
+    height: 22px;
+    padding: 0;
+    border: 1px outset #d4d0c8;
+    border-radius: 0;
+    background: linear-gradient(180deg, #fefefe 0%, #e4e4e4 50%, #c8c8c8 100%);
+    color: #333333;
+    font-family: Verdana, Tahoma, sans-serif;
+    font-size: 10px;
+    font-weight: normal;
+    line-height: 20px;
+    transition: none;
+  }
+
+  .view-blog .day-chip:hover {
+    background: #ffe9a8;
+    color: #900000;
+  }
+
+  .view-blog .day-chip.is-active {
+    background: linear-gradient(180deg, #6699cc 0%, #336699 100%);
+    border-color: #1f4a73;
+    color: #ffffff;
+    box-shadow: none;
+  }
+
+  .view-blog .day-chip.is-locked {
+    cursor: default;
+  }
+
+  /* 有内容的天：右上角一个小方块做标记（比小圆点更复古） */
+  .view-blog .day-chip.has-entry::after {
+    left: auto;
+    right: 2px;
+    bottom: auto;
+    top: 2px;
+    width: 3px;
+    height: 3px;
+    margin-left: 0;
+    border-radius: 0;
+    background: #d24b2a;
+    opacity: 1;
+  }
+
+  .view-blog .day-chip.is-active.has-entry::after {
+    background: #ffd76e;
+  }
+
+  /* 关于我：80×80 的纯 CSS 头像 */
+  .blog-about {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .blog-avatar {
+    position: relative;
+    flex: none;
+    width: 80px;
+    height: 80px;
+    overflow: hidden;
+    border: 3px double #999999;
+    background: linear-gradient(160deg, #cfe3f7 0%, #9dc0e0 100%);
+    box-shadow: inset 0 0 0 1px #ffffff;
+  }
+
+  /* 头 */
+  .blog-avatar::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 13px;
+    width: 32px;
+    height: 32px;
+    margin-left: -16px;
+    border-radius: 50%;
+    background: #f3c9a2;
+    box-shadow: inset -3px -3px 5px rgba(120, 70, 30, 0.22);
+  }
+
+  /* 肩 */
+  .blog-avatar::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -12px;
+    width: 56px;
+    height: 36px;
+    margin-left: -28px;
+    border-radius: 28px 28px 0 0;
+    background: #4a6f96;
+  }
+
+  .blog-about-text {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.65;
+  }
+
+  .blog-about-text strong {
+    color: #1f4a73;
+  }
+
+  /* 友情链接 */
+  .blog-links {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .blog-links li {
+    padding: 2px 0 2px 12px;
+    background: url("data:image/gif;base64,R0lGODlhBQAFAPAAADMzMwAAACH5BAAAAAAALAAAAAAFAAUAAAIIhI8GygAAOw==") no-repeat 2px 7px;
+  }
+
+  .blog-links a {
+    color: #1f4a73;
+    text-decoration: underline;
+  }
+
+  .blog-links a:hover {
+    color: #cc0000;
+    background: #ffffcc;
+  }
+
+  /* 访客计数器：绿色像素数字 */
+  .blog-counter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .blog-counter {
+    display: inline-block;
+    padding: 3px 6px 2px;
+    border: 2px inset #555555;
+    background: #0a0a0a;
+    color: #39ff14;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    text-shadow: 0 0 5px rgba(57, 255, 20, 0.75);
+  }
+
+  .blog-counter-label {
+    font-size: 10px;
+    color: #777777;
+  }
+
+  /* 侧边栏底部的小字 */
+  .blog-sidebar-foot {
+    margin: 0;
+    padding: 6px 2px 0;
+    font-size: 10px;
+    color: #888888;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  /* ===== 小屏：单栏，侧边栏落到主内容下方 ===== */
+  @media (max-width: 780px) {
+    .view-blog {
+      width: 94vw;
+    }
+
+    .blog-body {
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .blog-main,
+    .blog-sidebar {
+      width: 100%;
+      flex: none;
+    }
+
+    .view-blog .stage {
+      height: clamp(320px, 46vh, 460px);
+    }
+
+    /* 窄屏标题换行，按钮缩到右上角小尺寸，避免互相压住 */
+    .blog-header {
+      padding: 10px 12px 10px;
+    }
+
+    .blog-title {
+      font-size: 17px;
+      padding-right: 82px;
+      line-height: 1.35;
+    }
+
+    .blog-sub {
+      font-size: 10px;
+      padding-right: 82px;
+    }
+
+    .view-switch-back {
+      top: 10px;
+      right: 10px;
+      padding: 2px 7px;
+      font-size: 10px;
+    }
+
+    .view-blog .day-chip {
+      height: 26px;
+      line-height: 24px;
+      font-size: 11px;
+    }
   }
 
   /* ===== 小屏 ===== */
@@ -1547,29 +1975,99 @@
     </div>
 
     <!-- ============ 博客视图 ============ -->
+    <!-- ============ 博客视图（2008 Web 2.0 复古风） ============ -->
     <div class="view view-blog" id="viewBlog" hidden>
-      <div class="top-bar">
+      <!-- 顶栏：蓝色渐变 + 发光标题 -->
+      <div class="blog-header">
+        <h1 class="blog-title">我的博客日记</h1>
+        <p class="blog-sub">记录每一天的想法 · 一个朴素的个人博客</p>
         <button type="button" class="view-switch-back" id="backToCalendar">← 切回日历</button>
-        <h1 class="page-title">博客日记</h1>
-        <p class="counter" id="counterBlog">第 1 / 30 天</p>
       </div>
 
-      <div class="strip-wrap">
-        <div class="day-strip" id="dayStripBlog" role="tablist" aria-label="选择博客日期"></div>
+      <div class="blog-body">
+        <!-- ===== 主内容区 ===== -->
+        <div class="blog-main">
+          <div class="blog-post">
+            <div class="blog-post-head">
+              <h2 class="blog-post-title" id="blogPostTitle">第 1 天的记录</h2>
+              <p class="blog-post-meta">
+                <span id="blogPostMeta">发表于 2008-08-08</span>
+                <span class="meta-sep">|</span>作者: Admin
+                <span class="meta-sep">|</span>阅读(<span id="blogPostViews">128</span>)
+              </p>
+            </div>
+
+            <div class="stage" id="stageBlog" aria-live="polite"></div>
+
+            <div class="pager">
+              <button type="button" class="nav-btn" id="prevBtnBlog">[ 上一篇 ]</button>
+              <button type="button" class="nav-btn" id="nextBtnBlog">[ 下一篇 ]</button>
+            </div>
+          </div>
+
+          <p class="status" id="statusBlog" role="status" aria-live="polite"></p>
+        </div>
+
+        <!-- ===== 侧边栏 ===== -->
+        <aside class="blog-sidebar">
+          <!-- 迷你 30 天日历 -->
+          <div class="blog-module">
+            <h3 class="blog-module-title">文章归档</h3>
+            <div class="blog-module-body">
+              <div class="strip-wrap">
+                <div class="day-strip" id="dayStripBlog" role="tablist" aria-label="选择博客日期"></div>
+              </div>
+              <p class="counter" id="counterBlog" style="margin:6px 0 0;font-size:10px;color:#777;text-align:left;">第 1 / 30 天</p>
+            </div>
+          </div>
+
+          <!-- 关于我 -->
+          <div class="blog-module">
+            <h3 class="blog-module-title">关于我</h3>
+            <div class="blog-module-body">
+              <div class="blog-about">
+                <div class="blog-avatar" aria-hidden="true"></div>
+                <p class="blog-about-text">
+                  <strong>Admin</strong><br />
+                  一个喜欢写字的普通人。<br />
+                  这里是我的私人笔记本。
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 友情链接 -->
+          <div class="blog-module">
+            <h3 class="blog-module-title">友情链接</h3>
+            <div class="blog-module-body">
+              <ul class="blog-links">
+                <li><a href="#" onclick="return false;">O'Reilly 技术书店</a></li>
+                <li><a href="#" onclick="return false;">WordPress 中文站</a></li>
+                <li><a href="#" onclick="return false;">豆瓣读书</a></li>
+                <li><a href="#" onclick="return false;">博客大巴</a></li>
+                <li><a href="#" onclick="return false;">我的 RSS 订阅</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- 访客计数器 -->
+          <div class="blog-module">
+            <h3 class="blog-module-title">访客计数器</h3>
+            <div class="blog-module-body">
+              <div class="blog-counter-row">
+                <span class="blog-counter">001289</span>
+                <span class="blog-counter-label">位访客</span>
+              </div>
+              <p style="margin:6px 0 0;font-size:10px;color:#888;">自 2008 年 8 月 8 日起</p>
+            </div>
+          </div>
+
+          <p class="blog-sidebar-foot">
+            Powered by Notepad<br />
+            © 2008 我的博客日记
+          </p>
+        </aside>
       </div>
-
-      <div class="stage" id="stageBlog" aria-live="polite"></div>
-
-      <div class="pager">
-        <button type="button" class="nav-btn" id="prevBtnBlog">
-          <span class="nav-arrow" aria-hidden="true">◀</span> 前一天
-        </button>
-        <button type="button" class="nav-btn" id="nextBtnBlog">
-          后一天 <span class="nav-arrow" aria-hidden="true">▶</span>
-        </button>
-      </div>
-
-      <p class="status" id="statusBlog" role="status" aria-live="polite"></p>
     </div>
 
     <noscript>
@@ -2712,13 +3210,42 @@
 
     counterEl.textContent = '第 ' + currentDay + ' / ' + TOTAL + ' 天';
 
+    // 博客视图：同步文章头部的标题、日期、阅读数
+    if (activeViewName === 'blog') {
+      syncBlogPostHead(currentDay);
+    }
+
     const activeChip = chipOf(currentDay);
-    if (activeChip && typeof activeChip.scrollIntoView === 'function') {
+    // 博客侧边栏是网格布局，不需要滚动居中
+    if (activeViewName !== 'blog' && activeChip && typeof activeChip.scrollIntoView === 'function') {
       activeChip.scrollIntoView({
         behavior: reduceMotion.matches ? 'auto' : 'smooth',
         inline: 'center',
         block: 'nearest'
       });
+    }
+  }
+
+  // 博客文章头：标题 / 日期 / 阅读数（纯装饰，按天推算，不影响存储）
+  function syncBlogPostHead(day) {
+    const titleEl = document.getElementById('blogPostTitle');
+    const metaEl = document.getElementById('blogPostMeta');
+    const viewsEl = document.getElementById('blogPostViews');
+    if (!titleEl || !metaEl) return;
+
+    titleEl.textContent = '第 ' + day + ' 天的记录';
+
+    // 固定基准日 + 天数偏移，做出“每篇发布时间不同”的老博客感
+    const base = new Date(2008, 7, 8);   // 2008-08-08
+    base.setDate(base.getDate() + (day - 1));
+    const y = base.getFullYear();
+    const m = String(base.getMonth() + 1).padStart(2, '0');
+    const d = String(base.getDate()).padStart(2, '0');
+    metaEl.textContent = '发表于 ' + y + '-' + m + '-' + d;
+
+    if (viewsEl) {
+      // 由天数推导一个稳定的伪随机阅读数
+      viewsEl.textContent = String(128 + ((day * 37) % 420));
     }
   }
 
@@ -2835,6 +3362,11 @@
         '</div>' +
         '<div class="flip-shade" aria-hidden="true"></div>' +
       '</div>';
+
+    // 博客视图用独立的提示语与标题；日历沿用原来的
+    if (activeViewName === 'blog') {
+      page.querySelector('.journal').setAttribute('placeholder', '在这里写下今天的博客…');
+    }
 
     const journal = page.querySelector('.journal');
     journal.value = value;
