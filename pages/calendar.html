@@ -4050,6 +4050,12 @@
   notes = loadedNotes.text;
   notePos = loadedNotes.pos;
 
+  // 支持从其它页面（如花瓣占卜的照片）用 ?day=N 直接跳到某一天
+  const dayParam = Number(new URLSearchParams(window.location.search).get('day'));
+  if (Number.isInteger(dayParam) && dayParam >= 1 && dayParam <= TOTAL) {
+    currentDay = dayParam;
+  }
+
   buildStrip();
   mountPage(currentDay);
   buildNoteLayer();
