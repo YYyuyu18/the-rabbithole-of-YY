@@ -782,7 +782,7 @@
       tiltRange: 8,
       // 照片墙的可用区域：占视口上方的比例（下方留给花朵）
       wallTop: 0.02,
-      wallBottom: 0.72,
+      wallBottom: 0.94,
       // 左右留边
       sideMargin: 0.04,
       // 照片最小水平间距（可以为负 → 允许重叠）
@@ -1180,7 +1180,7 @@
     // 这样整张照片的顶边都落在标题下方，不会压住「花瓣占卜」标题。
     const header = document.querySelector('.site-header');
     const headerBottom = header ? header.getBoundingClientRect().bottom : vh * 0.16;
-    const top = Math.round(headerBottom + rh * 0.5 + 10);
+    const top = Math.round(headerBottom + rh * 0.42 + 8);
 
     // 底部：照片可以延伸到花朵后面（花朵在前景 z-index 更高，会盖住照片），
     // 但不要贴到视口最底边，也不超过 wallBottom 比例。
@@ -1201,16 +1201,18 @@
   }
 
   /* ---- 散布算法 ----
-   * 把墙面按「照片尺寸」切成网格，每张照片落在自己的格子里，
-   * 再在格子剩余的空白里做小幅随机偏移。
-   * 这样照片之间只会有轻微重叠，不会挤成一堆。
+   * 把墙面按「照片（旋转后）外接矩形」切成网格，每张照片落在自己的格子里，
+   * 再在格子剩余空白里做小幅随机偏移。
+   * 关键点：
+   *   1) 抖动存成 -1~1 的比例，每次布局乘以当前可用余量 → 窗口/数量变化时不会乱跳；
+   *   2) 最后再夹一次边界，保证照片（含旋转）永远不出视口。
    */
   function scatterSlot(index, count, rect) {
     const pw = rect.photoW;
     const ph = rect.photoH;
 
-    // 列数：按照片宽度的 0.82 倍计，允许相邻照片轻微重叠
-    const fitCols = Math.max(1, Math.floor(rect.w / (pw * 0.82)));
+    // 列数：按旋转后宽度计，允许相邻照片轻微重叠
+    const fitCols = Math.max(1, Math.floor(rect.w / (pw * 1.0)));
     const cols = Math.min(count, fitCols);
     const rows = Math.max(1, Math.ceil(count / cols));
 
@@ -1223,25 +1225,31 @@
     const cellCx = rect.x + cellW * (col + 0.5);
     const cellCy = rect.y + cellH * (row + 0.5);
 
-    // 允许的抖动：格子比照片大出来的部分的一半（留 8px 余量）
-    const slackX = Math.max(0, (cellW - pw) / 2 - 8);
-    const slackY = Math.max(0, (cellH - ph) / 2 - 8);
+    // 格子比照片富余的部分（可能为负 → 允许轻微重叠）
+    const slackX = Math.max(0, (cellW - pw) / 2);
+    const slackY = Math.max(0, (cellH - ph) / 2);
 
-    // 抖动只在第一次显影时定下，之后保持在 dataset 上，
-    // 否则每加一张照片、旧照片都会重新乱跳。
+    // 抖动比例（-1~1），第一次定下后一直复用
     const el = photoEls[index];
-    let jx = el ? Number(el.dataset.jx) : NaN;
-    let jy = el ? Number(el.dataset.jy) : NaN;
-    if (!Number.isFinite(jx)) {
-      jx = (Math.random() * 2 - 1) * slackX;
-      if (el) el.dataset.jx = String(jx);
+    if (el && el.dataset.jx === undefined) {
+      el.dataset.jx = String((Math.random() * 2 - 1).toFixed(3));
+      el.dataset.jy = String((Math.random() * 2 - 1).toFixed(3));
     }
-    if (!Number.isFinite(jy)) {
-      jy = (Math.random() * 2 - 1) * slackY;
-      if (el) el.dataset.jy = String(jy);
-    }
+    const fx = el ? Number(el.dataset.jx) || 0 : 0;
+    const fy = el ? Number(el.dataset.jy) || 0 : 0;
 
-    return { cx: cellCx + jx, cy: cellCy + jy };
+    let cx = cellCx + fx * slackX;
+    let cy = cellCy + fy * slackY;
+
+    // 最终夹边界：把「旋转后的半宽/半高」当半径
+    const minX = rect.x + pw / 2;
+    const maxX = rect.x + rect.w - pw / 2;
+    const minY = rect.y + ph / 2;
+    const maxY = rect.y + rect.h - ph / 2;
+    cx = Math.max(minX, Math.min(cx, maxX));
+    cy = Math.max(minY, Math.min(cy, maxY));
+
+    return { cx: cx, cy: cy };
   }
 
   function buildPhotoEl(index) {
@@ -1433,7 +1441,9 @@
       ? Math.round(resultEl.getBoundingClientRect().height)
       : 150;
 
-    const topPad = 20;
+    // 顶部要留出「旋转后外接矩形」多出来的部分，否则第一行照片会被切掉
+    const tiltMax = (Number(PHOTO.tiltRange) || 8) * 0.6;
+    const topPad = Math.ceil(24 + 200 * Math.tan(tiltMax * Math.PI / 180));
     const bottomPad = resultH + 28;
     const availH = Math.max(120, vh - topPad - bottomPad);
     const availW = vw - 24;
@@ -1462,6 +1472,8 @@
 
     const startX = Math.round((vw - totalW) / 2);
     const startY = Math.round(topPad + Math.max(0, (availH - totalH) / 2));
+    // 兜底：首行不能高过 topPad（照片旋转后会更靠上）
+    const safeStartY = Math.max(topPad, startY);
 
     // 画廊里保留一点倾斜，不要排成一板一眼的网格
     const range = (Number(PHOTO.tiltRange) || 8) * 0.6;
@@ -1475,7 +1487,7 @@
       el.style.marginLeft = '0px';
       el.style.marginTop = '0px';
       el.style.left = Math.round(startX + col * (w + gapX)) + 'px';
-      el.style.top = Math.round(startY + row * (cellH + gapY)) + 'px';
+      el.style.top = Math.round(safeStartY + row * (cellH + gapY)) + 'px';
       if (resetTilt) {
         const t = (Math.random() * range * 2 - range).toFixed(1);
         el.style.setProperty('--tilt', t + 'deg');
