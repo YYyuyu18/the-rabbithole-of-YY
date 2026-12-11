@@ -145,6 +145,379 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* =====================================================================
+     花瓶入口（右下角）
+     —— 纯 CSS 画的花瓶，悬停放大，点击回花瓣占卜页重新抽花。
+     ===================================================================== */
+  .vase-entry {
+    position: fixed;
+    /* 左下角：右下角已被手机部件占用 */
+    left: clamp(14px, 3vw, 42px);
+    bottom: clamp(14px, 3vh, 36px);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px 4px;
+    border: 0;
+    background: transparent;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.22s ease, filter 0.22s ease;
+    filter: drop-shadow(0 6px 10px rgba(90, 60, 40, 0.28));
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .vase-entry:hover,
+  .vase-entry:focus-visible {
+    transform: translateY(-4px) scale(1.12);
+    filter: drop-shadow(0 10px 16px rgba(90, 60, 40, 0.36));
+  }
+
+  .vase-entry:active {
+    transform: translateY(-1px) scale(1.04);
+  }
+
+  .vase-entry:focus-visible {
+    outline: 2px solid #b98a5e;
+    outline-offset: 4px;
+    border-radius: 10px;
+  }
+
+  /* 花瓶主体：梯形瓶身 + 收口瓶颈 + 瓶口 */
+  .vase-body {
+    position: relative;
+    display: block;
+    width: 44px;
+    height: 54px;
+    /* 下窄上宽的梯形，用 clip-path 切出瓶身轮廓 */
+    clip-path: polygon(28% 0%, 72% 0%, 76% 22%, 92% 46%, 96% 78%, 76% 100%, 24% 100%, 4% 78%, 8% 46%, 24% 22%);
+    background:
+      linear-gradient(100deg,
+        rgba(255, 255, 255, 0.55) 0%,
+        rgba(255, 255, 255, 0.12) 26%,
+        rgba(0, 0, 0, 0.04) 62%,
+        rgba(0, 0, 0, 0.18) 100%),
+      linear-gradient(180deg, #e8d9c8 0%, #cdb49a 46%, #a98a6c 100%);
+  }
+
+  /* 瓶口高光 */
+  .vase-body::before {
+    content: '';
+    position: absolute;
+    left: 24%;
+    right: 24%;
+    top: 0;
+    height: 5px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #fdf6ec 0%, #d8c4ad 100%);
+    box-shadow: inset 0 -1px 1px rgba(120, 90, 60, 0.4);
+  }
+
+  /* 瓶身上的小花纹 */
+  .vase-body::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 16px;
+    height: 16px;
+    margin-left: -8px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.5);
+    border-bottom-color: transparent;
+    border-right-color: transparent;
+    transform: rotate(-30deg);
+  }
+
+  .vase-label {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: #7c6a58;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+    white-space: nowrap;
+  }
+
+  /* =====================================================================
+     背景照片墙（线索墙）
+     —— 读取 localStorage 的 saved-photos-wall，渲染在日历卡片之下的背景层。
+     ===================================================================== */
+  .wall-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;                 /* 背景层：卡片 z-index 更高 */
+    overflow: hidden;
+    pointer-events: none;       /* 容器透传，只有照片本身可点 */
+  }
+
+  .wall-layer[hidden] {
+    display: none;
+  }
+
+  .wall-photo {
+    position: absolute;
+    display: block;
+    padding: 7px 7px 0;
+    background: #fffdf8;
+    border: 0;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    box-shadow:
+      0 10px 22px rgba(70, 45, 30, 0.26),
+      0 2px 6px rgba(70, 45, 30, 0.18);
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+    transform: rotate(var(--tilt, 0deg));
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .wall-photo:hover,
+  .wall-photo:focus-visible {
+    transform: rotate(0deg) translateY(-5px) scale(1.07);
+    z-index: 5;
+    box-shadow:
+      0 20px 38px rgba(70, 45, 30, 0.34),
+      0 4px 10px rgba(70, 45, 30, 0.22);
+  }
+
+  .wall-photo:focus-visible {
+    outline: 2px solid #b98a5e;
+    outline-offset: 3px;
+  }
+
+  /* 当前天的照片高亮 */
+  .wall-photo.is-current {
+    outline: 2px solid rgba(213, 138, 168, 0.95);
+    outline-offset: -2px;
+    box-shadow:
+      0 10px 22px rgba(70, 45, 30, 0.26),
+      0 0 0 1px rgba(255, 255, 255, 0.9),
+      0 0 16px rgba(213, 138, 168, 0.5);
+  }
+
+  .wall-photo-img {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(45deg,
+        rgba(120, 100, 85, 0.055) 0 2px,
+        rgba(255, 255, 255, 0) 2px 5px),
+      linear-gradient(155deg, #ece5db 0%, #d9cfc3 55%, #c9bdb1 100%);
+    box-shadow: inset 0 0 0 1px rgba(150, 130, 112, 0.22);
+  }
+
+  .wall-photo-num {
+    font-size: 18px;
+    font-weight: 700;
+    color: rgba(108, 92, 78, 0.42);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+    user-select: none;
+  }
+
+  .wall-photo-day {
+    display: block;
+    padding: 4px 2px 6px;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    text-align: center;
+    color: #7d6c5e;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 大头针 */
+  .wall-photo-pin {
+    position: absolute;
+    left: 50%;
+    top: -10px;
+    width: 20px;
+    height: 20px;
+    margin-left: -10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%,
+      #ff9d9d 0%, #e04040 42%, #a52020 78%, #7a1717 100%);
+    box-shadow:
+      0 6px 10px rgba(60, 20, 20, 0.45),
+      0 1px 2px rgba(60, 20, 20, 0.35),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.32),
+      inset 0 2px 2px rgba(255, 255, 255, 0.55);
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .wall-photo-pin::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 76%;
+    width: 2px;
+    height: 8px;
+    margin-left: -1px;
+    background: linear-gradient(180deg, #b9b9b9 0%, #808080 100%);
+  }
+
+  /* =====================================================================
+     合上日记 / 重新打开
+     ===================================================================== */
+  /* 右上角的「合上日记」按钮：做成折角书签的样子 */
+  .close-journal {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    z-index: 8;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    padding: 0 10px 0 12px;
+    border: 0;
+    /* 左下角切一刀，像折角 */
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    background: linear-gradient(180deg, #f3dfc8 0%, #e2c5a4 100%);
+    color: #7c5c3a;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: -2px 2px 6px rgba(120, 90, 60, 0.22);
+    transition: background 0.18s ease;
+  }
+
+  .close-journal:hover {
+    background: linear-gradient(180deg, #fbeed9 0%, #eccfad 100%);
+  }
+
+  .close-journal:focus-visible {
+    outline: 2px solid #b98a5e;
+    outline-offset: 2px;
+  }
+
+  /* 卡片合上：整个日历视图一起缩小 + 向下淡出，
+     这样折角按钮、便签、天数条、舞台全部一起收起，不会留下残影。 */
+  .view-calendar {
+    transition: opacity 0.42s ease,
+      transform 0.46s cubic-bezier(0.4, 0, 0.6, 1);
+    transform-origin: 50% 40%;
+  }
+
+  .view-calendar.is-closed {
+    opacity: 0;
+    transform: translateY(70px) scale(0.84);
+    pointer-events: none;
+  }
+
+  /* 日记合上后，背景照片墙可以完整露出（提升到可点） */
+  body.journal-closed .wall-layer {
+    z-index: 3;
+  }
+
+  /* 重新打开日记的悬浮按钮 */
+  .reopen-journal {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(20px, 4vh, 46px);
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-radius: 999px;
+    background: rgba(255, 253, 249, 0.9);
+    color: #7a5c3e;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    box-shadow: 0 12px 28px rgba(120, 90, 60, 0.24);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    /* 默认隐藏，合上时才出现 */
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.94);
+    pointer-events: none;
+    transition: opacity 0.34s ease, transform 0.34s ease;
+  }
+
+  .reopen-journal[hidden] {
+    display: none;
+  }
+
+  body.journal-closed .reopen-journal {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+    pointer-events: auto;
+  }
+
+  .reopen-journal:hover {
+    background: #ffffff;
+    box-shadow: 0 16px 34px rgba(120, 90, 60, 0.3);
+  }
+
+  .reopen-journal:focus-visible {
+    outline: 2px solid #b98a5e;
+    outline-offset: 3px;
+  }
+
+  /* 桌面照片墙是 fixed 定位，不参与文档流，不会撑高页面；
+     但 .wrap 自身高度 + body padding 在矮屏上可能超出视口，
+     这里让 body 允许纵向滚动（内容确实需要滚动时），
+     而照片墙因 overflow:hidden 不会额外增加高度。 */
+  .wall-layer {
+    contain: layout paint;
+  }
+
+  /* 窄屏网格模式：只有合上日记时才显示，避免压住卡片 */
+  .wall-layer.is-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+
+  body.journal-closed .wall-layer.is-grid {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .wall-layer.is-grid .wall-photo {
+    position: static;
+    width: auto;
+  }
+
+  /* 舞台外壳：给右上角折角按钮提供定位参照 */
+  .stage-shell {
+    position: relative;
+    width: var(--stage-w);
+    max-width: var(--stage-w);
+    flex: none;
+  }
+
+  /* 博客视图下不需要折角与外壳宽度限制 */
+  .view-blog .stage-shell {
+    width: 100%;
+    max-width: none;
+  }
+
+  .view-blog .close-journal {
+    display: none;
+  }
+
   /* ===== 天数条 ===== */
   .strip-wrap {
     position: relative;
@@ -2116,6 +2489,9 @@
   <!-- 背景层：固定定位的木桌照片，z-index -1 压在内容之下 -->
   <div class="bg-layer" aria-hidden="true"></div>
 
+  <!-- 背景照片墙：从花瓣占卜带入的拍立得，铺在桌面背景上 -->
+  <div class="wall-layer" id="wallLayer" hidden aria-label="占卜照片墙"></div>
+
   <main class="wrap">
     <!-- ============ 日历视图 ============ -->
     <div class="view view-calendar" id="viewCalendar">
@@ -2130,8 +2506,13 @@
         <div class="day-strip" id="dayStrip" role="tablist" aria-label="选择日期"></div>
       </div>
 
-      <!-- 日历主体：带 perspective 的翻页舞台 -->
-      <div class="stage" id="stage" aria-live="polite"></div>
+      <!-- 日历主体：带 perspective 的翻页舞台 + 右上角「合上日记」折角 -->
+      <div class="stage-shell">
+        <button type="button" class="close-journal" id="closeJournal" title="合上日记，看看桌面">
+          <span aria-hidden="true">⌄</span> 合上日记
+        </button>
+        <div class="stage" id="stage" aria-live="polite"></div>
+      </div>
 
       <!-- 翻页按钮 -->
       <div class="pager">
@@ -2319,6 +2700,17 @@
     </noscript>
   </main>
 
+  <!-- 右下角花瓶：点击回花瓣占卜页重新抽花 -->
+  <a class="vase-entry" id="vaseEntry" href="./petals.html" title="回到花瓣占卜，重新抽一朵花">
+    <span class="vase-body" aria-hidden="true"></span>
+    <span class="vase-label">再占一次</span>
+  </a>
+
+  <!-- 合上日记后出现的「重新打开」按钮 -->
+  <button type="button" class="reopen-journal" id="reopenJournal" hidden>
+    <span aria-hidden="true">☰</span> 重新打开日记
+  </button>
+
   <!-- 便签编辑面板：页面内浮层，不用 alert -->
   <div class="note-panel-mask" id="notePanelMask" aria-hidden="true">
     <div class="note-panel" role="dialog" aria-modal="true" aria-labelledby="notePanelTitle">
@@ -2441,6 +2833,12 @@
   const viewCalendarEl = document.getElementById('viewCalendar');
   const viewBlogEl = document.getElementById('viewBlog');
   const backToCalendarBtn = document.getElementById('backToCalendar');
+
+  // 桌面照片墙 / 合上日记 / 花瓶
+  const wallLayerEl = document.getElementById('wallLayer');
+  const closeJournalBtn = document.getElementById('closeJournal');
+  const reopenJournalBtn = document.getElementById('reopenJournal');
+  const vaseEntryEl = document.getElementById('vaseEntry');
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -3454,6 +3852,9 @@
 
     counterEl.textContent = '第 ' + currentDay + ' / ' + TOTAL + ' 天';
 
+    // 背景照片墙里对应那天的照片高亮
+    if (wallData && wallData.length) syncWallCurrent();
+
     // 博客视图：同步文章头部的标题、日期、阅读数
     if (activeViewName === 'blog') {
       syncBlogPostHead(currentDay);
@@ -4041,6 +4442,290 @@
   });
 
   /* =====================================================================
+   *  桌面背景照片墙
+   *  —— 读取花瓣占卜写入的 saved-photos-wall，在背景层渲染拍立得。
+   *     点击任意照片 → 切到对应天数（复用 goToDay）。
+   * ===================================================================== */
+  const SAVED_WALL_KEY = 'saved-photos-wall';
+  const FLOWER_LABEL = {
+    daisy: '雏菊',
+    marigold: '金盏花',
+    iris: '鸢尾',
+    blueRose: '蓝玫瑰'
+  };
+
+  let wallData = [];
+
+  function loadWallData() {
+    let raw = null;
+    try {
+      raw = window.localStorage.getItem(SAVED_WALL_KEY);
+    } catch (err) {
+      return [];
+    }
+    if (!raw) return [];
+
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      return [];
+    }
+    if (!Array.isArray(parsed)) return [];
+
+    // 只接受合法结构：{ day: 1..TOTAL, flower?: string }
+    const clean = [];
+    parsed.forEach(function (item) {
+      if (!item || typeof item !== 'object') return;
+      const day = Number(item.day);
+      if (!Number.isInteger(day) || day < 1 || day > TOTAL) return;
+      const flower = typeof item.flower === 'string' ? item.flower : '';
+      clean.push({ day: day, flower: flower });
+    });
+
+    // 按天数去重 + 排序
+    const seen = {};
+    const result = [];
+    clean.sort(function (a, b) { return a.day - b.day; });
+    clean.forEach(function (item) {
+      if (seen[item.day]) return;
+      seen[item.day] = true;
+      result.push(item);
+    });
+
+    return result;
+  }
+
+  // 背景墙排布
+  // —— 桌面：照片只放在卡片左右两侧的竖直带里，绝不压到中间的天数条与卡片。
+  // —— 窄屏：卡片占满宽度，两侧没地方，改为「合上日记后」才做成网格显示。
+  function renderWall() {
+    if (!wallLayerEl) return;
+
+    wallLayerEl.textContent = '';
+    wallLayerEl.classList.remove('is-grid');
+
+    if (!wallData.length) {
+      wallLayerEl.hidden = true;
+      return;
+    }
+
+    wallLayerEl.hidden = false;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // 照片宽度
+    const base = Math.max(78, Math.min(132, Math.round(vw * 0.085)));
+
+    // 用卡片真实位置算左右留白，而不是假设它一定居中
+    //（.wrap 有自身宽度与 body 内边距，实测可能不完全对称）
+    const cardEl = viewCalendarEl;
+    const cr = cardEl ? cardEl.getBoundingClientRect() : null;
+    const leftBand = cr ? Math.round(cr.left) : Math.round((vw - 760) / 2);
+    const rightBand = cr ? Math.round(vw - cr.right) : Math.round((vw - 760) / 2);
+    const sideBand = Math.max(leftBand, rightBand);
+
+    // 每一侧单独判断是否放得下：某侧太窄就整侧不用，
+    // 否则照片会被挤进卡片区域、压住天数条。
+    const fitsLeft = leftBand >= base + 10;
+    const fitsRight = rightBand >= base + 10;
+
+    if (!fitsLeft && !fitsRight) {
+      renderWallGrid(base);
+      return;
+    }
+
+    const count = wallData.length;
+
+    // 只有一侧可用时，所有照片都放那一侧
+    const sides = [];
+    if (fitsLeft) sides.push('left');
+    if (fitsRight) sides.push('right');
+
+    // 按可用侧均分照片
+    const perSideCount = Math.ceil(count / sides.length);
+
+    wallData.forEach(function (item, i) {
+      const sideIdx = Math.floor(i / perSideCount) % sides.length;
+      const side = sides[sideIdx];
+      const rank = i % perSideCount;
+      // 该侧的照片总数（最后一组可能不满）
+      const groupStart = sideIdx * perSideCount;
+      const groupSize = Math.min(perSideCount, count - groupStart);
+
+      const bandW = (side === 'left' ? leftBand : rightBand) - 12;
+      const bandH = vh - 24;
+      const slotH = bandH / Math.max(1, groupSize);
+
+      // 水平：贴外侧，留 8–14px 边，且保证整张照片留在本侧带内
+      const slackX = Math.max(0, bandW - base);
+      const jitterX = Math.random() * Math.min(slackX, 22);
+      const left = side === 'left'
+        ? Math.round(8 + jitterX)
+        : Math.round(vw - base - 8 - jitterX);
+
+      // 竖直：按等分槽位放，槽内轻微抖动
+      const slotTop = 12 + slotH * rank;
+      const photoH = Math.round(base * 1.32);
+      const slackY = Math.max(0, slotH - photoH);
+      const top = Math.round(slotTop + Math.random() * Math.min(slackY, 40));
+
+      addWallPhoto(item, left, top, base, vw, vh);
+    });
+
+    syncWallCurrent();
+  }
+
+  // 窄屏退化：做成整齐网格，只在合上日记后显示
+  function renderWallGrid(base) {
+    if (!wallLayerEl) return;
+    wallLayerEl.classList.add('is-grid');
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    const w = Math.max(96, Math.min(140, Math.round(vw * 0.26)));
+    const gap = 10;
+    const cols = Math.max(2, Math.floor((vw - 24 + gap) / (w + gap)));
+    const rows = Math.ceil(wallData.length / cols);
+    const cellH = Math.round(w * 1.32) + 8;
+
+    const totalW = cols * w + (cols - 1) * gap;
+    const totalH = rows * cellH + (rows - 1) * gap;
+    const startX = Math.round((vw - totalW) / 2);
+    const startY = Math.round(Math.max(20, (vh - totalH) / 2));
+
+    wallData.forEach(function (item, i) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      addWallPhoto(
+        item,
+        startX + col * (w + gap),
+        startY + row * (cellH + gap),
+        w, vw, vh
+      );
+    });
+
+    syncWallCurrent();
+  }
+
+  // 造一张背景照片并挂进容器
+  function addWallPhoto(item, left, top, width, vw, vh) {
+    const el = document.createElement('a');
+    el.className = 'wall-photo';
+    el.href = '#';
+    el.dataset.day = String(item.day);
+    el.setAttribute('aria-label',
+      (FLOWER_LABEL[item.flower] || '照片') + ' · 第 ' + item.day + ' 天，点击查看当天日记');
+
+    // 随机倾角 -8~8°
+    const tilt = (Math.random() * 16 - 8).toFixed(1);
+    el.style.setProperty('--tilt', tilt + 'deg');
+    el.style.width = width + 'px';
+
+    el.innerHTML =
+      '<span class="wall-photo-pin" aria-hidden="true"></span>' +
+      '<span class="wall-photo-img" aria-hidden="true">' +
+        '<span class="wall-photo-num">' + item.day + '</span>' +
+      '</span>' +
+      '<span class="wall-photo-day">Day ' + item.day + '</span>';
+
+    // 夹进视口，避免半张照片露在屏幕外
+    const photoH = Math.round(width * 1.32);
+    const safeLeft = Math.max(4, Math.min(Math.round(left), vw - width - 4));
+    const safeTop = Math.max(4, Math.min(Math.round(top), vh - photoH - 4));
+
+    el.style.left = safeLeft + 'px';
+    el.style.top = safeTop + 'px';
+
+    el.addEventListener('click', function (e) {
+      e.preventDefault();
+      gotoSavedDay(item.day);
+    });
+
+    wallLayerEl.appendChild(el);
+  }
+
+  // 高亮当前天对应的照片
+  function syncWallCurrent() {
+    if (!wallLayerEl) return;
+    const nodes = wallLayerEl.querySelectorAll('.wall-photo');
+    for (let i = 0; i < nodes.length; i += 1) {
+      const day = Number(nodes[i].dataset.day);
+      nodes[i].classList.toggle('is-current', day === currentDay);
+    }
+  }
+
+  // 点击背景照片 → 切到该天
+  function gotoSavedDay(day) {
+    const d = Math.max(1, Math.min(TOTAL, Number(day) || 1));
+
+    // 合上日记时，先翻开再翻页，让用户看到结果
+    if (document.body.classList.contains('journal-closed')) {
+      openJournal();
+    }
+
+    if (d === currentDay) {
+      syncWallCurrent();
+      return;
+    }
+
+    goToDay(d);
+    syncWallCurrent();
+  }
+
+  /* =====================================================================
+   *  合上日记 / 重新打开
+   * ===================================================================== */
+  function closeJournal() {
+    if (document.body.classList.contains('journal-closed')) return;
+    document.body.classList.add('journal-closed');
+    viewCalendarEl.classList.add('is-closed');
+
+    // 合上后启用背景墙的点击：照片要能盖在桌面上
+    if (wallLayerEl) wallLayerEl.hidden = wallData.length === 0;
+
+    if (reopenJournalBtn) {
+      reopenJournalBtn.hidden = false;
+      window.setTimeout(function () {
+        reopenJournalBtn.focus({ preventScroll: true });
+      }, 320);
+    }
+  }
+
+  function openJournal() {
+    if (!document.body.classList.contains('journal-closed')) return;
+    document.body.classList.remove('journal-closed');
+    viewCalendarEl.classList.remove('is-closed');
+
+    if (reopenJournalBtn) reopenJournalBtn.hidden = true;
+    if (closeJournalBtn) closeJournalBtn.focus({ preventScroll: true });
+  }
+
+  if (closeJournalBtn) {
+    closeJournalBtn.addEventListener('click', closeJournal);
+  }
+
+  if (reopenJournalBtn) {
+    reopenJournalBtn.addEventListener('click', openJournal);
+  }
+
+  // Esc 也可以重新打开日记
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.body.classList.contains('journal-closed')) {
+      e.preventDefault();
+      openJournal();
+    }
+  });
+
+  // 窗口尺寸变化时重新排布背景照片
+  window.addEventListener('resize', function () {
+    if (!wallData.length) return;
+    renderWall();
+  });
+
+  /* =====================================================================
    *  启动
    * ===================================================================== */
   entries = loadEntries();
@@ -4073,6 +4758,10 @@
   VIEWS.calendar.activeJournal = activeJournal;
   VIEWS.calendar.built = true;
   VIEWS.calendar.loaded = true;
+
+  // 读取花瓣占卜留下的照片墙
+  wallData = loadWallData();
+  if (wallData.length) renderWall();
 
   // 先渲染本地可见内容，再异步拉取远端数据
   loadRemoteDiary();

@@ -216,6 +216,57 @@
     transform: translate3d(0, 0, 0) rotate(var(--tilt, 0deg)) scale(1);
   }
 
+  /* ===== 锁定态：占卜未结束，照片不可点 ===== */
+  .photo.is-locked {
+    pointer-events: none;       /* 彻底挡掉误触 */
+    cursor: default;
+    /* 略微压暗，暗示「还没亮起」 */
+    filter: saturate(0.82) brightness(0.97);
+  }
+
+  /* 锁定态下即使有 :hover 也不放大（pointer-events: none 已挡住，
+     这里再兜一层，防止子元素透传） */
+  .photo.is-locked:hover,
+  .photo.is-locked:focus-visible {
+    box-shadow:
+      0 16px 32px rgba(70, 45, 30, 0.26),
+      0 3px 8px rgba(70, 45, 30, 0.18);
+    z-index: auto;
+    transform: translate3d(0, 0, 0) rotate(var(--tilt, 0deg)) scale(1);
+  }
+
+  /* ===== 解锁态：占卜结束后照片亮起 ===== */
+  .photo.is-unlocked {
+    cursor: pointer;
+    pointer-events: auto;
+    filter: none;
+    /* 微弱的发光边框 */
+    outline: 2px solid rgba(255, 226, 150, 0.85);
+    outline-offset: -2px;
+    box-shadow:
+      0 16px 32px rgba(70, 45, 30, 0.26),
+      0 3px 8px rgba(70, 45, 30, 0.18),
+      0 0 0 1px rgba(255, 240, 200, 0.9),
+      0 0 18px rgba(255, 214, 120, 0.55);
+    transition:
+      opacity 0.42s ease,
+      transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.3s ease;
+  }
+
+  /* 解锁后的悬停：放大 + 更亮的发光 */
+  .photo.is-unlocked:hover,
+  .photo.is-unlocked:focus-visible {
+    transform: translate3d(0, -4px, 0) rotate(var(--tilt, 0deg)) scale(1.05);
+    z-index: 5;
+    box-shadow:
+      0 26px 50px rgba(70, 45, 30, 0.34),
+      0 6px 14px rgba(70, 45, 30, 0.24),
+      0 0 0 1px rgba(255, 245, 215, 1),
+      0 0 30px rgba(255, 206, 92, 0.85);
+    outline-color: rgba(255, 236, 180, 1);
+  }
+
   .photo:hover,
   .photo:focus-visible {
     box-shadow:
@@ -947,6 +998,11 @@
   let activeFlower = null;  // 本轮使用的花卉配置
   let photoEls = [];        // 已悬挂的照片元素（按掉落顺序）
   let galleryOpen = false;  // 是否已进入画廊态
+  let roundFlowerKey = '';  // 本轮花种 key，用于写进 saved-photos-wall
+  let roundFinished = false; // 本轮是否已结束（全部花瓣掉光）
+
+  // 存给日历页的数据 key
+  const SAVED_WALL_KEY = 'saved-photos-wall';
 
   const randomBetween = (min, max) => min + Math.random() * (max - min);
 
@@ -974,6 +1030,40 @@
     incoming.style.opacity = '1';
     outgoing.style.opacity = '0';
     frontBg = back;
+  }
+
+  /* =====================================================================
+   *  本轮花种：随机抽取
+   *  —— 刷新/进入页面都重新抽，且尽量不与上一次相同（存 sessionStorage）。
+   *     URL ?flower=xxx 可强制指定，方便调试与截图。
+   * ===================================================================== */
+  const FLOWER_KEYS = Object.keys(FLOWERS);
+  const LAST_FLOWER_KEY = 'petals-last-flower';
+
+  function pickFlowerKey() {
+    const forced = urlParams.get('flower');
+    if (forced && FLOWERS[forced]) return forced;
+
+    let last = '';
+    try {
+      last = window.sessionStorage.getItem(LAST_FLOWER_KEY) || '';
+    } catch (err) {
+      /* 隐私模式忽略 */
+    }
+
+    // 候选中排除上一轮的花种，避免连抽同一种
+    let pool = FLOWER_KEYS.filter(function (k) { return k !== last; });
+    if (!pool.length) pool = FLOWER_KEYS.slice();
+
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+
+    try {
+      window.sessionStorage.setItem(LAST_FLOWER_KEY, picked);
+    } catch (err) {
+      /* 忽略 */
+    }
+
+    return picked;
   }
 
   /* =====================================================================
@@ -1017,10 +1107,11 @@
   function buildFlower() {
     petalsEl.textContent = '';
 
-    // 花种：URL ?flower=iris 可指定；否则用 CONFIG.flower
-    const key = urlParams.get('flower') || CONFIG.flower;
+    // 花种：URL ?flower=iris 可指定（方便调试）；否则每轮随机抽一种
+    const key = pickFlowerKey();
     const flower = FLOWERS[key] || FLOWERS.daisy;
     activeFlower = flower;
+    roundFlowerKey = key;
 
     renderFlowerDefs(flower);
 
@@ -1256,10 +1347,19 @@
     const day = index + 1;              // 掉落顺序 → 日历天数
 
     const a = document.createElement('a');
-    a.className = 'photo';
-    a.href = './calendar.html?day=' + day;
+    a.className = 'photo is-locked';
+    // 锁定期间 href 先不写，点上去什么也不会发生
     a.dataset.day = String(day);
-    a.setAttribute('aria-label', '第 ' + day + ' 天的照片，点击查看当天日记');
+    a.setAttribute('aria-label', '第 ' + day + ' 天的照片（占卜结束后可点击）');
+    a.setAttribute('aria-disabled', 'true');
+    a.setAttribute('tabindex', '-1');
+    // 阻止锁定期间的点击（含键盘回车）
+    a.addEventListener('click', function (e) {
+      if (a.dataset.locked === '1') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    });
 
     // 随机倾角 -8° ~ 8°
     const range = Number(PHOTO.tiltRange) || 8;
@@ -1411,6 +1511,43 @@
       return Number(a.dataset.day) - Number(b.dataset.day);
     });
     return list;
+  }
+
+  /* =====================================================================
+   *  照片解锁 & 保存
+   *  —— 占卜结束（全部花瓣掉光）才解锁：指针手型、放大、发光边框、可跳转。
+   *     同时把本轮照片写进 localStorage，供日历页渲染背景照片墙。
+   * ===================================================================== */
+  function unlockPhotos() {
+    const list = photoList();
+    list.forEach(function (el) {
+      el.dataset.locked = '0';
+      el.classList.remove('is-locked');
+      el.classList.add('is-unlocked');
+
+      // 解锁后才写入跳转地址
+      const day = el.dataset.day;
+      el.href = './calendar.html?day=' + day;
+      el.setAttribute('aria-disabled', 'false');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-label', '第 ' + day + ' 天的照片，点击查看当天日记');
+    });
+  }
+
+  // 把本轮照片（天数 + 花种）存给日历页
+  function saveWall() {
+    const list = photoList();
+    if (!list.length) return;
+
+    const data = list.map(function (el) {
+      return { day: Number(el.dataset.day), flower: roundFlowerKey };
+    });
+
+    try {
+      window.localStorage.setItem(SAVED_WALL_KEY, JSON.stringify(data));
+    } catch (err) {
+      /* 隐私模式或空间不足：不影响占卜本身 */
+    }
   }
 
   /* ---- 画廊态：照片整体汇聚到屏幕中央 ---- */
@@ -1630,6 +1767,11 @@
 
     paintBackground(CONFIG.resultBackground);
 
+    // 本轮结束：解锁照片（可点击跳转）并写入 localStorage
+    roundFinished = true;
+    unlockPhotos();
+    saveWall();
+
     // 照片汇聚到屏幕中央，进入可仔细查看的画廊态
     openGallery();
 
@@ -1648,6 +1790,14 @@
    * ===================================================================== */
   function resetRound() {
     droppedCount = 0;
+    roundFinished = false;
+
+    // 新一轮开始：清掉上一轮存给日历的照片数据（覆盖，不是追加）
+    try {
+      window.localStorage.removeItem(SAVED_WALL_KEY);
+    } catch (err) {
+      /* 忽略 */
+    }
 
     // 清掉可能还在下落中的花瓣，避免新旧两轮混在一起
     fallLayerEl.textContent = '';
