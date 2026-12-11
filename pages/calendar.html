@@ -4531,7 +4531,11 @@
     const fitsLeft = leftBand >= base + 10;
     const fitsRight = rightBand >= base + 10;
 
-    if (!fitsLeft && !fitsRight) {
+    // 日记合上时整屏空出来 → 用网格铺开，照片能看得更清楚，
+    // 也避免十几张挤在两条窄带里互相压住。
+    const isClosed = document.body.classList.contains('journal-closed');
+
+    if (isClosed || (!fitsLeft && !fitsRight)) {
       renderWallGrid(base);
       return;
     }
@@ -4546,6 +4550,7 @@
     // 按可用侧均分照片
     const perSideCount = Math.ceil(count / sides.length);
 
+
     wallData.forEach(function (item, i) {
       const sideIdx = Math.floor(i / perSideCount) % sides.length;
       const side = sides[sideIdx];
@@ -4554,24 +4559,29 @@
       const groupStart = sideIdx * perSideCount;
       const groupSize = Math.min(perSideCount, count - groupStart);
 
+      // 侧带每张照片的实际尺寸：按该侧张数与可用高度算出上限，
+      // 不让十几张照片挤成一叠（最多缩到 base 的 62%）
       const bandW = (side === 'left' ? leftBand : rightBand) - 12;
       const bandH = vh - 24;
       const slotH = bandH / Math.max(1, groupSize);
+      const sizeW = Math.min(base, bandW);
+      const sizeH = Math.round(slotH * 0.80 / 1.32);
+      const size = Math.max(Math.round(base * 0.62), Math.min(sizeW, sizeH, base));
 
       // 水平：贴外侧，留 8–14px 边，且保证整张照片留在本侧带内
-      const slackX = Math.max(0, bandW - base);
-      const jitterX = Math.random() * Math.min(slackX, 22);
+      const slackX = Math.max(0, bandW - size);
+      const jitterX = Math.random() * Math.min(slackX, 18);
       const left = side === 'left'
         ? Math.round(8 + jitterX)
-        : Math.round(vw - base - 8 - jitterX);
+        : Math.round(vw - size - 8 - jitterX);
 
       // 竖直：按等分槽位放，槽内轻微抖动
       const slotTop = 12 + slotH * rank;
-      const photoH = Math.round(base * 1.32);
+      const photoH = Math.round(size * 1.32);
       const slackY = Math.max(0, slotH - photoH);
-      const top = Math.round(slotTop + Math.random() * Math.min(slackY, 40));
+      const top = Math.round(slotTop + Math.random() * Math.min(slackY, 24));
 
-      addWallPhoto(item, left, top, base, vw, vh);
+      addWallPhoto(item, left, top, size, vw, vh);
     });
 
     syncWallCurrent();
@@ -4683,8 +4693,11 @@
     document.body.classList.add('journal-closed');
     viewCalendarEl.classList.add('is-closed');
 
-    // 合上后启用背景墙的点击：照片要能盖在桌面上
-    if (wallLayerEl) wallLayerEl.hidden = wallData.length === 0;
+    // 合上后整屏空出来 → 照片墙重排成网格
+    if (wallData.length) {
+      wallLayerEl.hidden = false;
+      renderWall();
+    }
 
     if (reopenJournalBtn) {
       reopenJournalBtn.hidden = false;
@@ -4701,6 +4714,9 @@
 
     if (reopenJournalBtn) reopenJournalBtn.hidden = true;
     if (closeJournalBtn) closeJournalBtn.focus({ preventScroll: true });
+
+    // 翻开后恢复成「卡片两侧」的布局
+    if (wallData.length) renderWall();
   }
 
   if (closeJournalBtn) {
