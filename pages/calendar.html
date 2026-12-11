@@ -149,94 +149,223 @@
      花瓶入口（右下角）
      —— 纯 CSS 画的花瓶，悬停放大，点击回花瓣占卜页重新抽花。
      ===================================================================== */
+  /* =====================================================================
+     桌面上的陶土花瓶
+     —— 完全透明容器，只用 CSS 画瓶身 + 插着的几朵花，
+        像真的摆在桌上，而不是一个 UI 按钮。
+     ===================================================================== */
   .vase-entry {
     position: fixed;
-    /* 左下角：右下角已被手机部件占用 */
     left: clamp(14px, 3vw, 42px);
     bottom: clamp(14px, 3vh, 36px);
     z-index: 30;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 6px 8px 4px;
-    border: 0;
+    display: block;
+    width: 100px;
+    height: 136px;
+    padding: 0;
+    margin: 0;
+    border: none;
     background: transparent;
+    box-shadow: none;
     text-decoration: none;
     cursor: pointer;
-    transition: transform 0.22s ease, filter 0.22s ease;
-    filter: drop-shadow(0 6px 10px rgba(90, 60, 40, 0.28));
+    /* 只在瓶身底部留一点接地阴影，不用容器阴影 */
     -webkit-tap-highlight-color: transparent;
   }
 
-  .vase-entry:hover,
-  .vase-entry:focus-visible {
-    transform: translateY(-4px) scale(1.12);
-    filter: drop-shadow(0 10px 16px rgba(90, 60, 40, 0.36));
-  }
-
-  .vase-entry:active {
-    transform: translateY(-1px) scale(1.04);
+  /* 去掉浏览器默认的 focus 高亮框，改用花枝轻摇提示 */
+  .vase-entry:focus {
+    outline: none;
   }
 
   .vase-entry:focus-visible {
-    outline: 2px solid #b98a5e;
-    outline-offset: 4px;
-    border-radius: 10px;
+    outline: none;
   }
 
-  /* 花瓶主体：梯形瓶身 + 收口瓶颈 + 瓶口 */
-  .vase-body {
-    position: relative;
-    display: block;
-    width: 44px;
-    height: 54px;
-    /* 下窄上宽的梯形，用 clip-path 切出瓶身轮廓 */
-    clip-path: polygon(28% 0%, 72% 0%, 76% 22%, 92% 46%, 96% 78%, 76% 100%, 24% 100%, 4% 78%, 8% 46%, 24% 22%);
-    background:
-      linear-gradient(100deg,
-        rgba(255, 255, 255, 0.55) 0%,
-        rgba(255, 255, 255, 0.12) 26%,
-        rgba(0, 0, 0, 0.04) 62%,
-        rgba(0, 0, 0, 0.18) 100%),
-      linear-gradient(180deg, #e8d9c8 0%, #cdb49a 46%, #a98a6c 100%);
-  }
-
-  /* 瓶口高光 */
-  .vase-body::before {
-    content: '';
+  /* 花瓶里的花：一束细枝 + 3~4 朵几何小花 */
+  .vase-bouquet {
     position: absolute;
-    left: 24%;
-    right: 24%;
-    top: 0;
-    height: 5px;
-    border-radius: 2px;
-    background: linear-gradient(180deg, #fdf6ec 0%, #d8c4ad 100%);
-    box-shadow: inset 0 -1px 1px rgba(120, 90, 60, 0.4);
+    left: 50%;
+    /* 底部对准瓶口（瓶身高 66px，瓶口在顶端） */
+    bottom: 58px;
+    width: 100px;
+    height: 78px;
+    margin-left: -50px;
+    /* 摇晃的支点在瓶口 */
+    transform-origin: 50% 100%;
+    /* 触发的摇晃动画在 hover 里 */
   }
 
-  /* 瓶身上的小花纹 */
-  .vase-body::after {
+  /* 每朵花：一个圆 + 四片椭圆花瓣，用 conic/radial 组合出几何感 */
+  .vase-flower {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    /* 五瓣花：用 radial 提亮中心，conic 切出花瓣 */
+    background:
+      radial-gradient(circle at 50% 50%, #ffe9a8 0 18%, transparent 19%),
+      conic-gradient(
+        from 0deg,
+        #f7b8cf 0deg 60deg, transparent 60deg 72deg,
+        #f7b8cf 72deg 132deg, transparent 132deg 144deg,
+        #f7b8cf 144deg 204deg, transparent 204deg 216deg,
+        #f7b8cf 216deg 276deg, transparent 276deg 288deg,
+        #f7b8cf 288deg 348deg, transparent 348deg 360deg
+      );
+    filter: drop-shadow(0 1px 1px rgba(150, 100, 120, 0.28));
+  }
+
+  /* 每朵花的位置和颜色，做出参差感 */
+  .vase-flower:nth-child(1) {
+    left: 8px;
+    bottom: 46px;
+    transform: scale(0.95) rotate(-14deg);
+    background:
+      radial-gradient(circle at 50% 50%, #ffe9a8 0 18%, transparent 19%),
+      conic-gradient(from 0deg,
+        #f7b8cf 0 60deg, transparent 60deg 72deg,
+        #f7b8cf 72deg 132deg, transparent 132deg 144deg,
+        #f7b8cf 144deg 204deg, transparent 204deg 216deg,
+        #f7b8cf 216deg 276deg, transparent 276deg 288deg,
+        #f7b8cf 288deg 348deg, transparent 348deg 360deg);
+  }
+
+  .vase-flower:nth-child(2) {
+    left: 40px;
+    bottom: 62px;
+    transform: scale(1.08) rotate(8deg);
+    background:
+      radial-gradient(circle at 50% 50%, #fff0c0 0 18%, transparent 19%),
+      conic-gradient(from 0deg,
+        #f6d06a 0 60deg, transparent 60deg 72deg,
+        #f6d06a 72deg 132deg, transparent 132deg 144deg,
+        #f6d06a 144deg 204deg, transparent 204deg 216deg,
+        #f6d06a 216deg 276deg, transparent 276deg 288deg,
+        #f6d06a 288deg 348deg, transparent 348deg 360deg);
+  }
+
+  .vase-flower:nth-child(3) {
+    left: 72px;
+    bottom: 44px;
+    transform: scale(0.9) rotate(20deg);
+    background:
+      radial-gradient(circle at 50% 50%, #ffe9a8 0 18%, transparent 19%),
+      conic-gradient(from 0deg,
+        #d8c2f0 0 60deg, transparent 60deg 72deg,
+        #d8c2f0 72deg 132deg, transparent 132deg 144deg,
+        #d8c2f0 144deg 204deg, transparent 204deg 216deg,
+        #d8c2f0 216deg 276deg, transparent 276deg 288deg,
+        #d8c2f0 288deg 348deg, transparent 348deg 360deg);
+  }
+
+  .vase-flower:nth-child(4) {
+    left: 52px;
+    bottom: 22px;
+    transform: scale(0.8) rotate(-6deg);
+    background:
+      radial-gradient(circle at 50% 50%, #fff0c0 0 18%, transparent 19%),
+      conic-gradient(from 0deg,
+        #f7b8cf 0 60deg, transparent 60deg 72deg,
+        #f7b8cf 72deg 132deg, transparent 132deg 144deg,
+        #f7b8cf 144deg 204deg, transparent 204deg 216deg,
+        #f7b8cf 216deg 276deg, transparent 276deg 288deg,
+        #f7b8cf 288deg 348deg, transparent 348deg 360deg);
+  }
+
+  /* 花枝：细绿线，从花朵连到瓶口 */
+  .vase-stem {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    border-radius: 1px;
+    background: linear-gradient(180deg, #8fae7a 0%, #6d8c58 100%);
+    transform-origin: 50% 100%;
+  }
+
+  .vase-stem:nth-child(5) { left: 40px; height: 56px; transform: rotate(-13deg); }
+  .vase-stem:nth-child(6) { left: 50px; height: 74px; transform: rotate(1deg); }
+  .vase-stem:nth-child(7) { left: 60px; height: 54px; transform: rotate(14deg); }
+  .vase-stem:nth-child(8) { left: 54px; height: 38px; transform: rotate(-4deg); }
+
+  /* 陶土瓶身：上窄下宽的弧线轮廓 */
+  .vase-pot {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 68px;
+    height: 66px;
+    margin-left: -34px;
+    border-radius: 34px 34px 18px 18px / 28px 28px 15px 15px;
+    /* 陶土：米棕渐变 + 右侧加深做出圆柱体感 */
+    background:
+      linear-gradient(95deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.1) 22%,
+        rgba(120, 88, 62, 0.06) 58%,
+        rgba(120, 88, 62, 0.26) 100%),
+      linear-gradient(180deg, #e6cfb4 0%, #cfae8b 48%, #a9855f 100%);
+    /* 瓶口收口 */
+    box-shadow:
+      inset 0 3px 3px rgba(255, 255, 255, 0.55),
+      inset 0 -4px 6px rgba(120, 88, 62, 0.35);
+  }
+
+  /* 瓶口 */
+  .vase-pot::before {
     content: '';
     position: absolute;
     left: 50%;
-    top: 46%;
-    width: 16px;
-    height: 16px;
-    margin-left: -8px;
+    top: -5px;
+    width: 29px;
+    height: 10px;
+    margin-left: -14.5px;
     border-radius: 50%;
-    border: 1.5px solid rgba(255, 255, 255, 0.5);
-    border-bottom-color: transparent;
-    border-right-color: transparent;
-    transform: rotate(-30deg);
+    background: linear-gradient(180deg, #f0dcc5 0%, #c9a884 100%);
+    box-shadow: inset 0 -2px 2px rgba(120, 88, 62, 0.4);
   }
 
-  .vase-label {
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    color: #7c6a58;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
-    white-space: nowrap;
+  /* 瓶底接地阴影 */
+  .vase-pot::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    width: 76px;
+    height: 13px;
+    margin-left: -38px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 50%,
+      rgba(90, 62, 40, 0.34) 0%,
+      rgba(90, 62, 40, 0.14) 55%,
+      transparent 78%);
+    z-index: -1;
+  }
+
+  /* ===== 悬停：花枝轻轻摇晃，提示「可以拔一朵花」 ===== */
+  @keyframes vase-sway {
+    0%   { transform: rotate(-3deg); }
+    35%  { transform: rotate(3.5deg); }
+    65%  { transform: rotate(-2deg); }
+    100% { transform: rotate(-3deg); }
+  }
+
+  .vase-entry:hover .vase-bouquet,
+  .vase-entry:focus-visible .vase-bouquet {
+    animation: vase-sway 1.1s ease-in-out infinite;
+  }
+
+  /* 桌面上物件不该有按钮式上浮，最多极轻微 */
+  .vase-entry:hover .vase-pot,
+  .vase-entry:focus-visible .vase-pot {
+    filter: brightness(1.04);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vase-entry:hover .vase-bouquet,
+    .vase-entry:focus-visible .vase-bouquet {
+      animation: none;
+    }
   }
 
   /* =====================================================================
@@ -268,14 +397,22 @@
     box-shadow:
       0 10px 22px rgba(70, 45, 30, 0.26),
       0 2px 6px rgba(70, 45, 30, 0.18);
-    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
-    transform: rotate(var(--tilt, 0deg));
+    transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.24s ease;
+    /* 每张照片的随机变换：旋转 + 位移 + 缩放，由 JS 写入 */
+    transform:
+      translate(var(--dx, 0px), var(--dy, 0px))
+      rotate(var(--rot, 0deg))
+      scale(var(--sc, 1));
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* 悬停：轻微摆正并放大，制造被手指拨动一下的手感 */
   .wall-photo:hover,
   .wall-photo:focus-visible {
-    transform: rotate(0deg) translateY(-5px) scale(1.07);
+    transform:
+      translate(var(--dx, 0px), calc(var(--dy, 0px) - 4px))
+      rotate(calc(var(--rot, 0deg) * 0.35))
+      scale(calc(var(--sc, 1) * 1.07));
     z-index: 5;
     box-shadow:
       0 20px 38px rgba(70, 45, 30, 0.34),
@@ -412,6 +549,12 @@
     opacity: 0;
     transform: translateY(70px) scale(0.84);
     pointer-events: none;
+  }
+
+  /* 首屏就处于合上态时不要播过渡，否则会看到卡片"闪一下再消失" */
+  .view-calendar.is-closed.no-anim,
+  .view-calendar.no-anim {
+    transition: none;
   }
 
   /* 日记合上后，背景照片墙可以完整露出（提升到可点） */
@@ -1163,93 +1306,158 @@
      ===================================================================== */
 
   /* ===== 桌面手机（入口） ===== */
+  /* =====================================================================
+     桌面上的手机
+     —— 去掉所有 UI 背景与阴影，只画黑色机身 + 微亮屏幕，
+        略微倾斜，像随手扣在桌面上。
+     ===================================================================== */
   .phone-widget {
     position: fixed;
-    /* 右下角，避开翻页按钮与状态文字 */
     right: clamp(18px, 3vw, 44px);
     bottom: clamp(24px, 5vh, 64px);
     z-index: 40;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
+    display: block;
+    width: 48px;
+    height: 86px;
     padding: 0;
+    margin: 0;
     border: 0;
     background: transparent;
+    box-shadow: none;
     font-family: inherit;
     cursor: pointer;
-    /* 轻微悬浮感 */
-    filter: drop-shadow(0 10px 18px rgba(88, 62, 40, 0.28));
-    transition: transform 0.24s ease, filter 0.24s ease;
+    /* 随意放在桌上 → 轻微倾斜 */
+    transform: rotate(5deg);
+    /* 只有机身自己在桌面上的接触阴影，不用容器阴影 */
+    filter: none;
+    transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
     -webkit-tap-highlight-color: transparent;
   }
 
+  .phone-widget:focus {
+    outline: none;
+  }
+
+  .phone-widget:focus-visible {
+    outline: none;
+  }
+
+  /* 悬停：轻微上浮 2px + 屏幕亮起 */
   .phone-widget:hover,
   .phone-widget:focus-visible {
-    transform: translateY(-4px) scale(1.06);
-    filter: drop-shadow(0 16px 26px rgba(88, 62, 40, 0.34));
+    transform: rotate(5deg) translateY(-2px);
   }
 
   .phone-widget:active {
-    transform: translateY(-2px) scale(1.02);
+    transform: rotate(5deg) translateY(0);
   }
 
-  .phone-widget:focus-visible {
-    outline: 2px solid rgba(181, 101, 74, 0.8);
-    outline-offset: 6px;
-    border-radius: 18px;
-  }
-
-  /* 手机机身：纯 CSS 绘制的黑色圆角矩形 */
+  /* 机身：黑色圆角矩形 + 边框高光（不是 box-shadow 的 UI 阴影） */
   .phone-body {
     position: relative;
     display: block;
-    width: 46px;
-    height: 82px;
-    padding: 4px;
-    border-radius: 11px;
-    background: linear-gradient(160deg, #3a3a3c 0%, #1c1c1e 55%, #2c2c2e 100%);
+    width: 48px;
+    height: 80px;
+    padding: 5px;
+    border-radius: 12px;
+    /* 深黑机身，靠内侧细高光做出金属边缘 */
+    background:
+      linear-gradient(165deg,
+        #4a4a4e 0%,
+        #26262a 22%,
+        #141416 58%,
+        #232327 100%);
     box-shadow:
-      inset 0 1px 1px rgba(255, 255, 255, 0.22),
-      inset 0 -1px 2px rgba(0, 0, 0, 0.5);
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.7),
+      0 3px 5px rgba(60, 40, 26, 0.34);
   }
 
   /* 听筒 */
   .phone-body::before {
     content: "";
     position: absolute;
-    top: 6px;
+    top: 7px;
     left: 50%;
-    width: 12px;
+    width: 13px;
     height: 2px;
-    margin-left: -6px;
+    margin-left: -6.5px;
     border-radius: 2px;
-    background: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.3);
+    z-index: 2;
   }
 
-  /* 浅色屏幕 */
+  /* 屏幕：熄灭时很暗，悬停才微微发亮 */
   .phone-screen-mini {
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: 7px;
-    background: linear-gradient(175deg, #fff8ef 0%, #f6e9d8 60%, #f0e0cc 100%);
-    /* 屏幕上画两条“消息”占位，像聊天列表 */
-    background-image:
-      linear-gradient(90deg, rgba(181, 101, 74, 0.28) 0 46%, transparent 46%),
-      linear-gradient(90deg, rgba(120, 150, 190, 0.26) 0 38%, transparent 38%);
-    background-size: 100% 7px, 100% 7px;
-    background-position: 8px 16px, 8px 30px;
-    background-repeat: no-repeat;
+    border-radius: 8px;
+    /* 息屏：几乎全黑，只留一点反光 */
+    background:
+      linear-gradient(168deg,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(255, 255, 255, 0.03) 26%,
+        transparent 60%),
+      linear-gradient(180deg, #16181c 0%, #0c0e11 100%);
+    transition: background 0.3s ease, box-shadow 0.3s ease;
   }
 
+  /* 悬停：屏幕亮起，露出两条消息占位 */
+  .phone-widget:hover .phone-screen-mini,
+  .phone-widget:focus-visible .phone-screen-mini {
+    background:
+      linear-gradient(168deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.1) 30%,
+        transparent 62%),
+      linear-gradient(180deg, #f7fbf8 0%, #e6eef0 55%, #dbe6ea 100%);
+    box-shadow: 0 0 12px rgba(190, 220, 235, 0.55);
+  }
+
+  /* 屏幕上的消息条（默认隐藏，亮起时出现） */
+  .phone-screen-mini::before,
+  .phone-screen-mini::after {
+    content: '';
+    position: absolute;
+    /* 用固定宽度 + 左右定位各占一条，避免 right 太大把宽度压成圆点 */
+    left: 7px;
+    width: 52%;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(120, 150, 190, 0.5);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    z-index: 3;
+  }
+
+  .phone-screen-mini::before {
+    top: 22%;
+  }
+
+  .phone-screen-mini::after {
+    top: 38%;
+    left: auto;
+    right: 7px;
+    width: 42%;
+    background: rgba(181, 101, 74, 0.42);
+  }
+
+  .phone-widget:hover .phone-screen-mini::before,
+  .phone-widget:hover .phone-screen-mini::after,
+  .phone-widget:focus-visible .phone-screen-mini::before,
+  .phone-widget:focus-visible .phone-screen-mini::after {
+    opacity: 1;
+  }
+
+  /* 屏幕需要定位，供伪元素摆消息条 */
+  .phone-screen-mini {
+    position: relative;
+  }
+
+  /* 按钮标签：不显示，避免像 UI 按钮 */
   .phone-widget-label {
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    color: #6f5b48;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
-    white-space: nowrap;
+    display: none;
   }
 
   /* ===== 聊天面板 ===== */
@@ -2266,7 +2474,8 @@
     }
 
     body {
-      padding: 12px 12px 18px;
+      /* 底部留出花瓶/手机的摆放空间，避免压住翻页按钮 */
+      padding: 12px 12px 96px;
     }
 
     /* 竖屏窄屏：横图用 cover 会左右各裁掉近三成，左侧书本装饰会被截断。
@@ -2378,31 +2587,46 @@
     .phone-widget {
       right: 12px;
       bottom: 10px;
-      gap: 4px;
+      width: 38px;
+      height: 68px;
     }
 
     .phone-body {
-      width: 34px;
-      height: 56px;
-      border-radius: 8px;
-      padding: 3px;
+      width: 38px;
+      height: 64px;
+      border-radius: 9px;
+      padding: 4px;
     }
 
     .phone-body::before {
-      width: 9px;
-      margin-left: -4.5px;
-      top: 4px;
+      width: 10px;
+      margin-left: -5px;
+      top: 5px;
     }
 
     .phone-screen-mini {
-      border-radius: 5px;
-      background-size: 100% 5px, 100% 5px;
-      background-position: 7px 12px, 7px 23px;
+      border-radius: 6px;
     }
 
-    .phone-widget-label {
-      font-size: 9px;
-      letter-spacing: 0.06em;
+    .phone-screen-mini::before,
+    .phone-screen-mini::after {
+      left: 5px;
+      height: 3px;
+      width: 54%;
+    }
+
+    .phone-screen-mini::before { top: 22%; }
+    .phone-screen-mini::after  { top: 40%; left: auto; right: 5px; width: 44%; }
+
+    /* 花瓶在窄屏缩小一些，避免压住翻页按钮 */
+    .vase-entry {
+      left: 4px;
+      bottom: 0;
+      width: 76px;
+      height: 104px;
+      /* 缩得再小一点，顶边要低于翻页按钮的底边（约 771px） */
+      transform: scale(0.54);
+      transform-origin: left bottom;
     }
 
     /* 移动端聊天面板全屏 */
@@ -2701,9 +2925,19 @@
   </main>
 
   <!-- 右下角花瓶：点击回花瓣占卜页重新抽花 -->
-  <a class="vase-entry" id="vaseEntry" href="./petals.html" title="回到花瓣占卜，重新抽一朵花">
-    <span class="vase-body" aria-hidden="true"></span>
-    <span class="vase-label">再占一次</span>
+  <a class="vase-entry" id="vaseEntry" href="./petals.html"
+     title="拔一朵花，重新占卜" aria-label="拔一朵花，回到花瓣占卜">
+    <span class="vase-bouquet" aria-hidden="true">
+      <span class="vase-flower"></span>
+      <span class="vase-flower"></span>
+      <span class="vase-flower"></span>
+      <span class="vase-flower"></span>
+      <span class="vase-stem"></span>
+      <span class="vase-stem"></span>
+      <span class="vase-stem"></span>
+      <span class="vase-stem"></span>
+    </span>
+    <span class="vase-pot" aria-hidden="true"></span>
   </a>
 
   <!-- 合上日记后出现的「重新打开」按钮 -->
@@ -4629,9 +4863,26 @@
     el.setAttribute('aria-label',
       (FLOWER_LABEL[item.flower] || '照片') + ' · 第 ' + item.day + ' 天，点击查看当天日记');
 
-    // 随机倾角 -8~8°
-    const tilt = (Math.random() * 16 - 8).toFixed(1);
-    el.style.setProperty('--tilt', tilt + 'deg');
+    // ===== 打乱「军训感」：每张照片独立的随机变换 =====
+    // 旋转 -12°~12°、位移 ±15px、尺寸 0.86~1.14 倍。
+    // 值在创建时一次性定下并记在 --r* 变量上，
+    // 后续重排（窗口变化 / 合上 / 翻开）不会让照片乱跳。
+    if (!el.dataset.shuffled) {
+      const rot = (Math.random() * 24 - 12).toFixed(1);
+      const dx = (Math.random() * 30 - 15).toFixed(1);
+      const dy = (Math.random() * 30 - 15).toFixed(1);
+      const sc = (0.86 + Math.random() * 0.28).toFixed(3);
+      el.dataset.rot = rot;
+      el.dataset.dx = dx;
+      el.dataset.dy = dy;
+      el.dataset.sc = sc;
+      el.dataset.shuffled = '1';
+    }
+
+    el.style.setProperty('--rot', el.dataset.rot + 'deg');
+    el.style.setProperty('--dx', el.dataset.dx + 'px');
+    el.style.setProperty('--dy', el.dataset.dy + 'px');
+    el.style.setProperty('--sc', el.dataset.sc);
     el.style.width = width + 'px';
 
     el.innerHTML =
@@ -4641,10 +4892,12 @@
       '</span>' +
       '<span class="wall-photo-day">Day ' + item.day + '</span>';
 
-    // 夹进视口，避免半张照片露在屏幕外
+    // 夹进视口。随机位移 dx/dy 最多 ±15px，这里一并算进边距，
+    // 否则带位移的照片会顶出屏幕被裁掉。
     const photoH = Math.round(width * 1.32);
-    const safeLeft = Math.max(4, Math.min(Math.round(left), vw - width - 4));
-    const safeTop = Math.max(4, Math.min(Math.round(top), vh - photoH - 4));
+    const pad = 20;
+    const safeLeft = Math.max(pad, Math.min(Math.round(left), vw - width - pad));
+    const safeTop = Math.max(pad, Math.min(Math.round(top), vh - photoH - pad));
 
     el.style.left = safeLeft + 'px';
     el.style.top = safeTop + 'px';
@@ -4668,21 +4921,24 @@
   }
 
   // 点击背景照片 → 切到该天
+  // 合上日记时只切天数、保持合上（用户自己点「重新打开日记」才翻开），
+  // 这样点击照片不会打断「看照片墙」的状态。
   function gotoSavedDay(day) {
     const d = Math.max(1, Math.min(TOTAL, Number(day) || 1));
 
-    // 合上日记时，先翻开再翻页，让用户看到结果
-    if (document.body.classList.contains('journal-closed')) {
-      openJournal();
+    if (d !== currentDay) {
+      goToDay(d);
     }
-
-    if (d === currentDay) {
-      syncWallCurrent();
-      return;
-    }
-
-    goToDay(d);
     syncWallCurrent();
+
+    // 合上状态下，顺手提示当前是哪一天（照片高亮已表达，这里更新计数器文案）
+    if (document.body.classList.contains('journal-closed')) {
+      const hint = '已选第 ' + d + ' 天，点「重新打开日记」查看';
+      if (reopenJournalBtn) {
+        reopenJournalBtn.setAttribute('aria-label', hint);
+        reopenJournalBtn.title = hint;
+      }
+    }
   }
 
   /* =====================================================================
@@ -4777,7 +5033,22 @@
 
   // 读取花瓣占卜留下的照片墙
   wallData = loadWallData();
-  if (wallData.length) renderWall();
+
+  if (wallData.length) {
+    // 有照片墙 = 刚刚结束一轮占卜 → 日历默认合上，
+    // 先只展示桌面、照片墙和底部「重新打开日记」
+    document.body.classList.add('journal-closed');
+    // no-anim：首屏直接是收起态，不播放过渡动画
+    viewCalendarEl.classList.add('is-closed', 'no-anim');
+    if (reopenJournalBtn) reopenJournalBtn.hidden = false;
+    renderWall();
+    // 渲染完成后解除 no-anim，后续恢复正常的开合过渡
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        viewCalendarEl.classList.remove('no-anim');
+      });
+    });
+  }
 
   // 先渲染本地可见内容，再异步拉取远端数据
   loadRemoteDiary();

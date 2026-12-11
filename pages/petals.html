@@ -1839,6 +1839,15 @@
   /* =====================================================================
    *  启动
    * ===================================================================== */
+  /* 进入页面 = 开始新一轮：
+     —— 清掉上一轮存给日历的照片墙，避免用旧照片误以为是新结果。
+        清掉后随机抽新花种（pickFlowerKey 里已含随机逻辑）。 */
+  try {
+    window.localStorage.removeItem(SAVED_WALL_KEY);
+  } catch (err) {
+    /* 隐私模式忽略 */
+  }
+
   initBackground();
   buildFlower();
   restartBtn.addEventListener('click', resetRound);
