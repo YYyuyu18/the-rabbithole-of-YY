@@ -12,8 +12,8 @@
     --ink: #74495a;
     --ink-soft: #9a7382;
     --rose: #d98aa8;
-    /* 花朵舞台尺寸：兼顾小屏与矮屏 */
-    --stage: clamp(200px, min(62vw, 40vh), 320px);
+    /* 花朵舞台尺寸：兼顾小屏与矮屏（比最初大一号） */
+    --stage: clamp(230px, min(70vw, 44vh), 380px);
     --petal-w: calc(var(--stage) * 0.30);
     --petal-h: calc(var(--stage) * 0.40);
   }
@@ -82,7 +82,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* 顶部对齐 + 由 --photo-band 精确控制花朵起始位置，
+       保证「绳子 + 照片」永远在花朵上方，不互相遮挡。 */
+    justify-content: flex-start;
     gap: clamp(16px, 3.2vh, 30px);
     min-height: 100vh;
     min-height: 100dvh;
@@ -568,7 +570,7 @@
   /* ===== 小屏 ===== */
   @media (max-width: 400px) {
     :root {
-      --stage: clamp(190px, 76vw, 260px);
+      --stage: clamp(240px, 90vw, 340px);
     }
 
     .caption {
@@ -728,11 +730,17 @@
       // 照片在绳子上的垂直中心距视口顶部的比例
       ropeTopPercent: 0.30,
       // 照片最大边长（桌面）
-      maxSize: 92,
+      maxSize: 132,
+      // 照片最小边长（再小就看不清 Day N 了）
+      minSize: 78,
       // 相邻照片之间的最小水平间距
-      gap: 10,
+      gap: 6,
       // 绳子左右两端留出的边距
-      sideMargin: 26
+      sideMargin: 30,
+      // 悬挂时的随机倾角范围（度）——负为正为顺时针，范围越大越歪
+      tiltRange: 13,
+      // 每张照片的随机上下错位范围（px），打破一条直线的规整感
+      jitterY: 14
     }
   };
 
@@ -977,8 +985,10 @@
       petalsEl.appendChild(btn);
     }
 
-    // 花瓣数量变了，花朵大小要跟着调整，避免 15 瓣时挤成一团
-    const scale = count > 12 ? 0.62 : count > 8 ? 0.74 : 1;
+    // 花瓣数量变了，花朵大小要跟着调整，避免多瓣时挤成一团。
+    // 之前的系数偏小（15 瓣只剩 0.62），整体看起来比 6 瓣小很多，
+    // 这里往上提，让不同花种在屏幕上占据的直径尽量接近。
+    const scale = count > 12 ? 0.78 : count > 8 ? 0.88 : 1;
     petalsEl.style.setProperty('--petal-scale', scale);
   }
 
@@ -1013,43 +1023,58 @@
    * ===================================================================== */
   const PHOTO = CONFIG.photos;
 
-  // 绳子的竖直位置：落在标题下方、花朵上方，避免压住标题文字
+  // 绳子的竖直位置：紧贴标题下方
   function computeRopeY() {
     const vh = window.innerHeight;
     const header = document.querySelector('.site-header');
-    let y = Math.round(vh * PHOTO.ropeTopPercent);
-
     if (header) {
       const r = header.getBoundingClientRect();
-      // 标题底边往下让 18px
-      y = Math.max(y, Math.round(r.bottom + 18));
+      // 标题底边往下让 16px
+      return Math.round(r.bottom + 16);
     }
-    // 兜底：不要低于视口中部，也不要太贴顶
-    return Math.max(72, Math.min(y, Math.round(vh * 0.46)));
+    return Math.round(vh * PHOTO.ropeTopPercent);
   }
 
   // 根据视口计算照片尺寸与绳子位置
   function photoMetrics() {
     const vw = window.innerWidth;
-    const margin = Math.max(14, Math.min(PHOTO.sideMargin, vw * 0.06));
+    const vh = window.innerHeight;
+    const margin = Math.max(14, Math.min(PHOTO.sideMargin, vw * 0.05));
+    // 按可用宽度均分给每张照片，但不再额外扣 gap，让照片尽量大；
+    // 间距交给 photoLeftFor 里的轻微重叠/错位来消化。
+    const perSlot = vw / (totalPetals + 1);
+    const ropeY = computeRopeY();
+    // 同时受高度约束：照片 + 花朵 + 标题都要塞进一屏，避免出现纵向滚动条
+    const headerH = (function () {
+      const h = document.querySelector('.site-header');
+      return h ? h.getBoundingClientRect().height + 60 : 120;
+    })();
+    const roomForPhoto = vh - ropeY - headerH - 40;
+
     const size = Math.max(
-      44,
-      Math.min(PHOTO.maxSize, Math.round(vw / (totalPetals + 2) - PHOTO.gap))
+      PHOTO.minSize,
+      Math.min(
+        PHOTO.maxSize,
+        Math.round(perSlot * 1.28),
+        Math.round(roomForPhoto)
+      )
     );
     return {
       size: size,
       margin: margin,
-      ropeY: computeRopeY(),
+      ropeY: ropeY,
       usable: Math.max(60, vw - margin * 2)
     };
   }
 
   // 第 index 张照片（0 起）在绳子上的水平位置（照片左边缘）
+  // 不再严格等分：每张在自己的槽位里带一点随机横向偏移，打破规整感
   function photoLeftFor(index, m) {
-    // 均匀分布：把可用宽度按 totalPetals 等分，每张居中在自己的格子里
     const slot = m.usable / totalPetals;
     const center = m.margin + slot * (index + 0.5);
-    return Math.round(center - m.size / 2);
+    // 偏移量限制在「槽位的一小部分」内，保证不会挤到隔壁
+    const jitterX = (Math.random() - 0.5) * Math.min(26, slot * 0.34);
+    return Math.round(center + jitterX - m.size / 2);
   }
 
   function buildPhotoEl(index) {
@@ -1061,9 +1086,16 @@
     a.dataset.day = String(day);
     a.setAttribute('aria-label', '第 ' + day + ' 天的照片，点击查看当天日记');
 
-    // 随机倾角 -5° ~ 5°
-    const tilt = (Math.random() * 10 - 5).toFixed(1);
+    // 随机倾角：范围由 CONFIG 控制，正负都有，看起来是随手挂上去的
+    const range = Number(PHOTO.tiltRange) || 13;
+    const tilt = (Math.random() * range * 2 - range).toFixed(1);
     a.style.setProperty('--tilt', tilt + 'deg');
+
+    // 每张照片的上下微错位，不要排成一条死板的直线
+    const jitterY = Number(PHOTO.jitterY) || 0;
+    a.dataset.jitterY = String(
+      Math.round((Math.random() * 2 - 1) * jitterY)
+    );
 
     a.innerHTML =
       '<span class="photo-pin" aria-hidden="true"></span>' +
@@ -1075,8 +1107,9 @@
 
   function layoutPhoto(el, index) {
     const m = photoMetrics();
+    const jitterY = Number(el.dataset.jitterY) || 0;
     el.style.left = photoLeftFor(index, m) + 'px';
-    el.style.top = m.ropeY + 'px';
+    el.style.top = (m.ropeY + jitterY) + 'px';
     el.style.width = m.size + 'px';
   }
 
@@ -1170,30 +1203,34 @@
     const reservedBottom = 190;
     const availH = Math.max(160, vh - reservedBottom - 40);
 
-    // 自动挑选列数，保证整体不超出视口
-    const maxCols = Math.max(2, Math.min(count, Math.floor((vw - 40) / 108)));
+    // 自动挑选列数，保证整体不超出视口（照片变大后列数要相应减少）
+    const maxCols = Math.max(2, Math.min(count, Math.floor((vw - 40) / 150)));
     const cols = Math.min(count, maxCols);
     const rows = Math.ceil(count / cols);
 
-    // 照片在画廊里的尺寸：同时受宽度与高度约束
+    // 照片在画廊里的尺寸：同时受宽度与高度约束（比之前大一号）
+    // 倾斜占用额外空间，所以宽高各预留 18px
     const size = Math.max(
-      48,
+      60,
       Math.min(
-        132,
-        Math.floor((vw - 56) / cols) - 10,
-        Math.floor(availH / rows) - 40
+        186,
+        Math.floor((vw - 56) / cols) - 18,
+        Math.floor(availH / rows) - 46
       )
     );
 
-    const gapX = 12;
-    const cellH = size + 34;          // 含底部 Day N 小字
-    const gapY = 10;
+    const gapX = 18;
+    const cellH = size + 38;          // 含底部 Day N 小字
+    const gapY = 14;
 
     const totalW = cols * size + (cols - 1) * gapX;
     const totalH = rows * cellH + (rows - 1) * gapY;
 
     const startX = Math.round((vw - totalW) / 2);
     const startY = Math.max(52, Math.round((availH - totalH) / 2) + 20);
+
+    // 画廊里保留一点倾斜，不要排成一板一眼的网格
+    const range = (Number(PHOTO.tiltRange) || 13) * 0.5;
 
     for (let i = 0; i < count; i += 1) {
       const el = list[i];
@@ -1203,8 +1240,11 @@
       el.style.width = size + 'px';
       el.style.left = Math.round(startX + col * (size + gapX)) + 'px';
       el.style.top = Math.round(startY + row * (cellH + gapY)) + 'px';
-      // 画廊里摆正，方便查看
-      if (resetTilt) el.style.setProperty('--tilt', '0deg');
+      // 画廊里重新给一个小角度，看起来像随手钉在板子上
+      if (resetTilt) {
+        const t = (Math.random() * range * 2 - range).toFixed(1);
+        el.style.setProperty('--tilt', t + 'deg');
+      }
     }
   }
 
@@ -1396,9 +1436,43 @@
     if (ropeEl) ropeEl.style.top = m.ropeY + 'px';
     photoStageEl.style.height = (m.ropeY + m.size + 60) + 'px';
 
-    // 给花朵上方让出「照片带」的高度，避免照片压住花瓣
-    const band = m.size + 96;
+    // 照片吊在绳子下方：顶端在绳子处，向下延伸。
+    // 花朵顶边必须让到「绳子 + 整张照片高度 + 一点空隙」之下。
+    // 注意：照片是歪的，旋转会把外接矩形撑高，所以要用旋转后的真实高度，
+    // 只用 style.width 会低估，导致照片压住花瓣。
+    const tiltRad = (Math.abs(Number(PHOTO.tiltRange) || 13) * Math.PI) / 180;
+    const photoW = m.size;
+    const photoH = Math.round(photoW * 1.12) + 14;       // 图片区 + 底部 Day N 条
+    const rotatedH = Math.round(
+      photoW * Math.sin(tiltRad) + photoH * Math.cos(tiltRad)
+    );
+    const jitter = Number(PHOTO.jitterY) || 0;
+    const neededBottom = m.ropeY + jitter + rotatedH + 14;
+
+    const pageEl = document.querySelector('.page');
+    const header = document.querySelector('.site-header');
+    if (!pageEl || !header) return;
+
+    const pageStyle = getComputedStyle(pageEl);
+    const padTop = parseFloat(pageStyle.paddingTop) || 0;
+    const padBottom = parseFloat(pageStyle.paddingBottom) || 0;
+    const gap = parseFloat(pageStyle.rowGap) || 0;
+    const naturalTop = padTop + header.getBoundingClientRect().height + gap;
+
+    // 花朵高度用实测值，别去解析 --stage（那是 clamp() 字符串）
+    const flowerEl = document.querySelector('.flower');
+    const flowerH = flowerEl ? flowerEl.getBoundingClientRect().height : 300;
+
+    // 想要的照片带高度
+    const want = Math.max(0, Math.round(neededBottom - naturalTop));
+    // 可用余量：必须把上下内边距、标题、花朵都算进去，否则矮屏会出现纵向滚动条
+    const room = Math.round(
+      window.innerHeight - naturalTop - flowerH - padBottom - 12
+    );
+    const band = Math.max(0, Math.min(want, room));
+
     document.documentElement.style.setProperty('--photo-band', band + 'px');
+    photoStageEl.dataset.bottom = String(neededBottom);
   }
 
   window.addEventListener('resize', function () {
