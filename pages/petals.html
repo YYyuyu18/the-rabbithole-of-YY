@@ -1166,28 +1166,37 @@
     const vh = window.innerHeight;
 
     const w = photoWidth();
-    const h = photoHeight(w);
+    // 旋转会把外接矩形撑大，按最大倾角换算出「旋转后」的尺寸，
+    // 否则照片边角会顶出视口被裁掉。
+    const tiltRad = ((Number(PHOTO.tiltRange) || 8) * Math.PI) / 180;
+    const rawH = photoHeight(w);
+    const rw = Math.round(w * Math.cos(tiltRad) + rawH * Math.sin(tiltRad));
+    const rh = Math.round(w * Math.sin(tiltRad) + rawH * Math.cos(tiltRad));
+    const h = rh;
 
-    // 左右：至少留出半个照片宽 + 一点边
-    const padX = Math.max(Math.round(vw * 0.02), Math.round(w * 0.5) + 8);
+    // 左右：至少留出半个「旋转后」照片宽 + 一点边
+    const padX = Math.max(Math.round(vw * 0.02), Math.round(rw * 0.5) + 8);
     // 顶部：照片中心的 y 至少要等于「标题底边 + 半张照片高」，
     // 这样整张照片的顶边都落在标题下方，不会压住「花瓣占卜」标题。
     const header = document.querySelector('.site-header');
     const headerBottom = header ? header.getBoundingClientRect().bottom : vh * 0.16;
-    const top = Math.round(headerBottom + h * 0.5 + 10);
+    const top = Math.round(headerBottom + rh * 0.5 + 10);
 
     // 底部：照片可以延伸到花朵后面（花朵在前景 z-index 更高，会盖住照片），
     // 但不要贴到视口最底边，也不超过 wallBottom 比例。
     const limitByRatio = Math.round(vh * (PHOTO.wallBottom || 0.72));
-    const bottom = Math.min(limitByRatio, vh - h * 0.5);
+    const bottom = Math.min(limitByRatio, vh - rh * 0.5 - 4);
 
     return {
       x: padX,
       y: top,
       w: Math.max(40, vw - padX * 2),
       h: Math.max(40, bottom - top),
-      photoW: w,
-      photoH: h
+      // 散布用的「占位尺寸」按旋转后的外接矩形算，避免边角出界
+      photoW: rw,
+      photoH: rh,
+      // 实际渲染宽度
+      rawW: w
     };
   }
 
@@ -1269,9 +1278,10 @@
     // 关键：按「索引」排列，不按天数，保证视觉分布稳定
     list.forEach(function (el, i) {
       const pos = scatterSlot(i, count, rect);
-      // left/top 用负 margin 换算成「中心点」定位，便于散布算法思考
-      el.style.marginLeft = Math.round(-rect.photoW / 2) + 'px';
-      el.style.marginTop = Math.round(-rect.photoH / 2) + 'px';
+      // left/top 用负 margin 换算成「中心点」定位，便于散布算法思考。
+      // margin 取实际渲染宽度（不是旋转后的），否则会整体偏移。
+      el.style.marginLeft = Math.round(-(rect.rawW || rect.photoW) / 2) + 'px';
+      el.style.marginTop = Math.round(-(rect.rawW || rect.photoW) * 0.75 / 2 - 10) + 'px';
       el.style.left = Math.round(pos.cx) + 'px';
       el.style.top = Math.round(pos.cy) + 'px';
     });
