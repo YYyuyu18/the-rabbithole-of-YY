@@ -14,8 +14,8 @@
     --rose: #d98aa8;
     /* 花朵舞台尺寸：兼顾小屏与矮屏（比最初大一号） */
     --stage: clamp(230px, min(70vw, 44vh), 380px);
-    --petal-w: calc(var(--stage) * 0.30);
-    --petal-h: calc(var(--stage) * 0.40);
+    --petal-w: calc(var(--stage) * 0.42);
+    --petal-h: calc(var(--stage) * 0.58);
   }
 
   *,
@@ -78,7 +78,8 @@
   /* ===== 页面骨架 ===== */
   .page {
     position: relative;
-    z-index: 1;
+    /* 层级：背景(0) < 照片墙(1) < 花朵所在的页面(2) < 掉落花瓣(5) */
+    z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -146,71 +147,63 @@
   }
 
   /* =====================================================================
-     照片悬挂系统
-     —— 绳子在上，照片用图钉挂在绳子上。
-     挂在 .photo-stage 里，位置固定在背景之上、花瓣之下。
+     照片墙（线索板 / 回忆墙）
+     —— 大张宝丽来用大头针钉在背板上，散落在屏幕上方与两侧，
+        彼此轻微重叠，用红色毛线相连。
+     层级：背景壁纸(0) < 照片墙(1) < 花朵所在的页面(2) < 掉落花瓣(5)
      ===================================================================== */
   .photo-stage {
     position: fixed;
-    left: 0;
-    right: 0;
-    top: 0;
-    z-index: 2;                 /* 在背景之上；页面容器已透传，不会挡点击 */
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
     pointer-events: none;       /* 容器透传，只有照片本身可点 */
-    transition: transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
-      opacity 0.6s ease;
   }
 
-  /* 绳子：一条细深色线，横跨中上部 */
-  .rope {
+  /* 照片墙容器：铺满整个视口，照片在其中自由散布 */
+  .photo-wall {
     position: absolute;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: linear-gradient(
-      to bottom,
-      rgba(90, 55, 40, 0.15) 0%,
-      rgba(90, 55, 40, 0.72) 45%,
-      rgba(120, 80, 60, 0.5) 100%
-    );
-    box-shadow: 0 1px 2px rgba(120, 80, 60, 0.16);
+    inset: 0;
   }
 
-  /* 绳子两端的小钉 */
-  .rope::before,
-  .rope::after {
-    content: '';
+  /* 红色毛线：连接相邻照片 */
+  .photo-yarn {
     position: absolute;
-    top: 50%;
-    width: 7px;
-    height: 7px;
-    margin-top: -3.5px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #a8836c 0%, #6d4a38 70%, #4d3226 100%);
-    box-shadow: 0 1px 2px rgba(60, 35, 25, 0.4);
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
   }
 
-  .rope::before {
-    left: -3px;
+  .photo-yarn path {
+    fill: none;
+    stroke: #c0392b;
+    stroke-width: 2;
+    stroke-linecap: round;
+    opacity: 0.5;
+    filter: drop-shadow(0 1px 1px rgba(140, 40, 30, 0.35));
   }
 
-  .rope::after {
-    right: -3px;
-  }
-
-  /* 单张宝丽来照片 */
+  /* 大张宝丽来 */
   .photo {
     position: absolute;
-    display: block;
-    padding: 6px 6px 0;
+    /* 宽度由 clamp 控制；transform 缩放不改变布局尺寸 */
+    width: clamp(180px, 20vw, 260px);
+    flex: none;
+    padding: 10px 10px 0;
+    box-sizing: border-box;
     border: 0;
-    background: #fffdfa;
-    box-shadow: 0 4px 12px rgba(120, 80, 60, 0.22),
-      0 1px 2px rgba(120, 80, 60, 0.18);
-    /* 从绳子上方掉下来 + 淡入 */
+    background: #fffdf8;
+    box-shadow:
+      0 16px 32px rgba(70, 45, 30, 0.26),
+      0 3px 8px rgba(70, 45, 30, 0.18);
+    /* 出场：从上方落下 + 淡入放大 */
     opacity: 0;
-    transform: translate3d(0, -26px, 0) scale(0.7);
-    transition: opacity 0.42s ease, transform 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform: translate3d(0, -40px, 0) scale(0.82);
+    transition: opacity 0.42s ease,
+      transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
     pointer-events: auto;
     cursor: pointer;
     text-decoration: none;
@@ -220,111 +213,131 @@
 
   .photo.is-visible {
     opacity: 1;
-    /* --tilt 是随机倾角，由 JS 写入 */
     transform: translate3d(0, 0, 0) rotate(var(--tilt, 0deg)) scale(1);
   }
 
   .photo:hover,
   .photo:focus-visible {
-    box-shadow: 0 10px 22px rgba(120, 80, 60, 0.34),
-      0 2px 4px rgba(120, 80, 60, 0.22);
+    box-shadow:
+      0 24px 46px rgba(70, 45, 30, 0.34),
+      0 5px 12px rgba(70, 45, 30, 0.22);
     z-index: 3;
   }
 
   .photo:focus-visible {
     outline: 2px solid var(--rose);
-    outline-offset: 3px;
+    outline-offset: 4px;
   }
 
-  /* 照片里的占位色块 */
+  /* 照片占位图：微妙纹理 + 居中大号 Day N */
   .photo-img {
-    display: block;
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    border-radius: 1px;
-    background: linear-gradient(150deg, #e9e4de 0%, #d6cfc7 100%);
     position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
     overflow: hidden;
+    background:
+      repeating-linear-gradient(
+        45deg,
+        rgba(120, 100, 85, 0.055) 0 2px,
+        rgba(255, 255, 255, 0) 2px 5px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        rgba(120, 100, 85, 0.035) 0 1px,
+        rgba(255, 255, 255, 0) 1px 6px
+      ),
+      linear-gradient(155deg, #ece5db 0%, #d9cfc3 55%, #c9bdb1 100%);
+    box-shadow: inset 0 0 0 1px rgba(150, 130, 112, 0.22);
   }
 
-  /* 占位色块里的一个淡淡的图像符号 */
-  .photo-img::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 34%;
-    height: 34%;
-    transform: translate(-50%, -50%);
-    border-radius: 50% 50% 46% 46%;
-    background: rgba(150, 140, 130, 0.35);
+  /* 占位图中央的大号日号 */
+  .photo-daynum {
+    position: relative;
+    font-size: clamp(22px, 2.4vw, 30px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: rgba(108, 92, 78, 0.42);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+    user-select: none;
   }
 
-  /* 底部留白 + Day N 小字 */
+  /* 底部留白 + 小字日期 */
   .photo-day {
     display: block;
-    padding: 5px 2px 7px;
-    font-size: 10px;
+    padding: 8px 2px 10px;
+    font-size: 11px;
     line-height: 1.2;
     letter-spacing: 0.04em;
     text-align: center;
-    color: #7a6a5e;
+    color: #7d6c5e;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* 图钉 / 木夹子 */
+  /* 大头针：更大，带高光与投影，有真实钉住的质感 */
   .photo-pin {
     position: absolute;
     left: 50%;
-    top: -7px;
-    width: 12px;
-    height: 12px;
-    margin-left: -6px;
+    top: -15px;
+    width: 28px;
+    height: 28px;
+    margin-left: -14px;
     border-radius: 50%;
-    background: radial-gradient(circle at 34% 30%, #ffd9a0 0%, #d9913f 55%, #a3652a 100%);
-    box-shadow: 0 1px 3px rgba(80, 50, 25, 0.45);
-    z-index: 2;
+    background: radial-gradient(
+      circle at 34% 28%,
+      #ff9d9d 0%,
+      #e04040 42%,
+      #a52020 78%,
+      #7a1717 100%
+    );
+    box-shadow:
+      0 8px 14px rgba(60, 20, 20, 0.45),
+      0 2px 3px rgba(60, 20, 20, 0.35),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.32),
+      inset 0 2px 3px rgba(255, 255, 255, 0.55);
+    z-index: 3;
   }
 
+  /* 针尖 */
   .photo-pin::after {
     content: '';
     position: absolute;
     left: 50%;
-    top: 60%;
-    width: 2px;
-    height: 9px;
-    margin-left: -1px;
-    background: linear-gradient(180deg, #b9884f 0%, #8a6132 100%);
+    top: 76%;
+    width: 3px;
+    height: 12px;
+    margin-left: -1.5px;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(180deg, #b9b9b9 0%, #808080 100%);
   }
 
-  /* ===== 画廊态：所有照片汇聚到屏幕中央 ===== */
+  /* ===== 画廊态：照片汇聚到屏幕中央 ===== */
   .photo-stage.is-gallery {
-    z-index: 6;                 /* 高于花瓣与结果面板，方便仔细查看 */
+    z-index: 6;                 /* 高于花朵与结果面板，方便仔细查看 */
     pointer-events: auto;
   }
 
   .photo-stage.is-gallery .photo {
     transition: opacity 0.5s ease,
-      transform 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
-      left 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
-      top 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
-      width 0.85s cubic-bezier(0.22, 0.61, 0.36, 1);
+      transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
+      left 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
+      top 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
+      width 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
 
   .photo-stage.is-gallery .photo:hover,
   .photo-stage.is-gallery .photo:focus-visible {
-    transform: rotate(0deg) scale(1.08);
+    transform: rotate(0deg) scale(1.06);
     z-index: 9;
   }
 
-  .photo-stage.is-gallery .rope {
+  .photo-stage.is-gallery .photo-yarn {
     opacity: 0;
-    transition: opacity 0.5s ease;
   }
 
-  /* 画廊里绳子已隐藏，图钉也一起淡出，避免看起来悬空 */
   .photo-stage.is-gallery .photo-pin {
     opacity: 0;
     transition: opacity 0.4s ease;
@@ -360,15 +373,50 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    z-index: 2;
-    width: calc(var(--stage) * 0.2);
-    height: calc(var(--stage) * 0.2);
+    z-index: 3;
+    width: calc(var(--stage) * 0.115);
+    height: calc(var(--stage) * 0.115);
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: radial-gradient(circle at 38% 32%, #fffafc 0%, #f9dbe6 55%, #eebdd0 100%);
-    box-shadow: 0 3px 14px rgba(206, 126, 158, 0.28),
-      inset 0 -2px 5px rgba(222, 150, 178, 0.28);
+    /* 扁平底色 + 一层柔和高光，不用厚重径向渐变 */
+    background: var(--core-fill, #f6d86b);
+    box-shadow:
+      inset 0 0 0 1px var(--core-ring, rgba(140, 105, 40, 0.35)),
+      0 2px 6px rgba(120, 90, 40, 0.18);
     transition: opacity 0.6s ease;
+  }
+
+  /* 花蕊：围绕花心的一圈细小点 */
+  .flower-stamens {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 3;
+    width: calc(var(--stage) * 0.30);
+    height: calc(var(--stage) * 0.30);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+
+  .flower-stamens span {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 3px;
+    height: 3px;
+    margin: -1.5px 0 0 -1.5px;
+    border-radius: 50%;
+    background: var(--stamen-color, #e0a93f);
+    opacity: 0.85;
+    /* --a 是角度，--r 是半径，由 JS 写入 */
+    transform:
+      rotate(var(--a, 0deg))
+      translateY(calc(var(--stage) * var(--r, -0.10)));
+  }
+
+  .flower.is-done .flower-stamens {
+    opacity: 0;
   }
 
   .flower.is-done .flower-core {
@@ -404,14 +452,15 @@
     transform: rotate(var(--tilt, 0deg)) scale(var(--petal-scale-local, 1));
     transform-origin: 50% 50%;
     transition: filter 0.25s ease, transform 0.25s ease;
-    filter: drop-shadow(0 5px 10px var(--petal-shadow, rgba(200, 120, 152, 0.22)));
+    /* 插画风：只用极轻的投影勾勒轮廓，不再有厚重的 3D 体积感 */
+    filter: drop-shadow(0 2px 3px var(--petal-shadow, rgba(190, 130, 160, 0.18)));
     cursor: pointer;
   }
 
   .petal:hover .petal-shape,
   .petal:focus-visible .petal-shape {
     transform: rotate(var(--tilt, 0deg)) scale(calc(var(--petal-scale-local, 1) * 1.05));
-    filter: drop-shadow(0 8px 16px var(--petal-shadow, rgba(200, 120, 152, 0.32)));
+    filter: drop-shadow(0 4px 8px var(--petal-shadow, rgba(190, 130, 160, 0.28)));
   }
 
   .petal:focus-visible {
@@ -615,9 +664,9 @@
   <div class="bg" aria-hidden="true"></div>
   <div class="bg" aria-hidden="true"></div>
 
-  <!-- 照片悬挂系统：绳子 + 照片，位于背景之上、花瓣之下 -->
+  <!-- 照片墙：大张宝丽来钉在背板上 + 红色毛线 -->
   <div class="photo-stage" id="photoStage" aria-live="polite">
-    <div class="rope" id="rope" aria-hidden="true"></div>
+    <div class="photo-wall" id="photoWall"></div>
   </div>
 
   <a class="back-link" href="../index.html">← 返回主页</a>
@@ -723,118 +772,149 @@
     },
 
     // 当前花种（可在 FLOWERS 里切换；开局随机或指定）
-    flower: 'sakura',
+    flower: 'daisy',
 
-    // 照片悬挂系统
+    // 照片墙（线索板 / 回忆墙）
     photos: {
-      // 照片在绳子上的垂直中心距视口顶部的比例
-      ropeTopPercent: 0.30,
-      // 照片最大边长（桌面）
-      maxSize: 132,
-      // 照片最小边长（再小就看不清 Day N 了）
-      minSize: 78,
-      // 相邻照片之间的最小水平间距
-      gap: 6,
-      // 绳子左右两端留出的边距
-      sideMargin: 30,
-      // 悬挂时的随机倾角范围（度）——负为正为顺时针，范围越大越歪
-      tiltRange: 13,
-      // 每张照片的随机上下错位范围（px），打破一条直线的规整感
-      jitterY: 14
+      // 照片宽度：随视口缩放
+      width: 'clamp(180px, 20vw, 260px)',
+      // 随机倾角范围（度）
+      tiltRange: 8,
+      // 照片墙的可用区域：占视口上方的比例（下方留给花朵）
+      wallTop: 0.02,
+      wallBottom: 0.72,
+      // 左右留边
+      sideMargin: 0.04,
+      // 照片最小水平间距（可以为负 → 允许重叠）
+      minGap: -18,
+      // 是否画红色毛线
+      yarn: true
     }
   };
 
   /* =====================================================================
    *  花卉品种配置
-   *  —— 每种花有自己的 SVG 路径与配色。
-   *  petalCount / rotate 决定排列方式，path 决定花瓣形状。
+   *  —— 每种花描述自己的层（layer）结构：
+   *     layers: [{ count, radius, scale, angles?, ring? }, ...]
+   *     先画的层在下面（背景瓣），后画的在上面（前景瓣），叠出饱满感。
+   *  —— 配色用「扁平底色 + 单层柔和渐变 + 同色描边」，不再用厚重径向渐变。
    * ===================================================================== */
   const FLOWERS = {
-    /* 樱花：原来的默认花种（5 瓣，柔和粉白） */
-    sakura: {
-      label: '樱花',
-      petalCount: 6,
-      radiusPercent: 29,
+    /* 雏菊：12 片，标准水滴形，纯白 + 淡黄花心 */
+    daisy: {
+      label: '雏菊',
       viewBox: '0 0 100 132',
-      path: 'M50 126 C 22 106, 9 80, 11 55 C 13 27, 30 11, 50 5 C 70 11, 87 27, 89 55 C 91 80, 78 106, 50 126 Z',
+      // 标准水滴/椭圆：底部收尖、上部饱满圆润
+      path: 'M50 128 C 36 112, 24 92, 24 68 ' +
+            'C 24 34, 36 12, 50 8 ' +
+            'C 64 12, 76 34, 76 68 ' +
+            'C 76 92, 64 112, 50 128 Z',
+      // 两层渐变：白 → 极淡黄
       fill: [
         { offset: '0%', color: '#ffffff' },
-        { offset: '45%', color: '#ffecf4' },
-        { offset: '100%', color: '#f5bfd5' }
+        { offset: '100%', color: '#fdf6dd' }
       ],
-      core: 'radial-gradient(circle at 38% 32%, #fffafc 0%, #f9dbe6 55%, #eebdd0 100%)',
-      shadow: 'rgba(200, 120, 152, 0.22)'
+      sheen: { color: '#ffffff', opacity: 0.62 },
+      stroke: '#e8dfc2',
+      strokeWidth: 0.9,
+      core: '#f8d24a',
+      coreRing: 'rgba(190, 150, 30, 0.42)',
+      stamen: '#e8b93c',
+      shadow: 'rgba(190, 175, 140, 0.22)',
+      layers: [
+        { count: 12, radius: 30, scale: 1, angles: null }
+      ]
     },
 
-    /* 金盏花：15 瓣，橙黄色，边缘做波浪锯齿 */
+    /* 金盏花：16 片，内层 8 稍小 + 外层 8 稍大，橙黄 */
     marigold: {
       label: '金盏花',
-      petalCount: 15,
-      radiusPercent: 31,
       viewBox: '0 0 100 132',
-      // 边缘带连续的波浪起伏，形成细小锯齿感
-      path: 'M50 128 C 34 118, 24 108, 24 100 ' +
-            'C 14 96, 12 86, 20 80 ' +
-            'C 12 74, 14 64, 22 60 ' +
-            'C 16 50, 22 38, 32 34 ' +
-            'C 30 22, 40 12, 50 8 ' +
-            'C 60 12, 70 22, 68 34 ' +
-            'C 78 38, 84 50, 78 60 ' +
-            'C 86 64, 88 74, 80 80 ' +
-            'C 88 86, 86 96, 76 100 ' +
-            'C 76 108, 66 118, 50 128 Z',
+      // 平滑的花瓣，只在两侧留极轻的波浪
+      path: 'M50 128 C 35 121, 24 106, 25 92 ' +
+            'C 19 86, 19 74, 26 68 ' +
+            'C 21 58, 25 44, 34 38 ' +
+            'C 32 24, 40 12, 50 8 ' +
+            'C 60 12, 68 24, 66 38 ' +
+            'C 75 44, 79 58, 74 68 ' +
+            'C 81 74, 81 86, 75 92 ' +
+            'C 76 106, 65 121, 50 128 Z',
       fill: [
-        { offset: '0%', color: '#fff3b0' },
-        { offset: '40%', color: '#ffbe2e' },
-        { offset: '100%', color: '#e87511' }
+        { offset: '0%', color: '#ffe9a3' },
+        { offset: '100%', color: '#f5a01e' }
       ],
-      core: 'radial-gradient(circle at 38% 32%, #fff6cf 0%, #f6b93b 55%, #d97b1c 100%)',
-      shadow: 'rgba(200, 130, 30, 0.26)'
+      sheen: { color: '#fff6cc', opacity: 0.55 },
+      stroke: '#d9820f',
+      strokeWidth: 0.85,
+      core: '#f0a92b',
+      coreRing: 'rgba(160, 100, 12, 0.42)',
+      stamen: '#c9761a',
+      shadow: 'rgba(200, 140, 40, 0.24)',
+      layers: [
+        // 外层 8 片：大、靠外
+        { count: 8, radius: 27, scale: 1.0, offsetAngle: 0 },
+        // 内层 8 片：明显小一号、错开 22.5°，压在外层之上形成饱满的花盘
+        { count: 8, radius: 15, scale: 0.66, offsetAngle: 22.5 }
+      ]
     },
 
-    /* 鸢尾花：6 瓣，紫，三上三下 */
+    /* 鸢尾：6 片，3 上（大）+ 3 下（小），紫蓝色宽裙摆 */
     iris: {
-      label: '鸢尾花',
-      petalCount: 6,
-      radiusPercent: 27,
-      viewBox: '0 0 100 132',
-      // 细长带尖的花瓣，基部收窄
-      path: 'M50 130 C 40 112, 32 88, 34 64 ' +
-            'C 35 42, 42 20, 50 6 ' +
-            'C 58 20, 65 42, 66 64 ' +
-            'C 68 88, 60 112, 50 130 Z',
+      label: '鸢尾',
+      viewBox: '0 0 100 140',
+      // 宽大的下垂裙摆：基部窄、越往外越宽、末端圆润展开
+      path: 'M50 136 ' +
+            'C 20 132, 4 112, 8 88 ' +
+            'C 12 62, 28 34, 50 12 ' +
+            'C 72 34, 88 62, 92 88 ' +
+            'C 96 112, 80 132, 50 136 Z',
       fill: [
-        { offset: '0%', color: '#f6e6ff' },
-        { offset: '42%', color: '#b47ce0' },
-        { offset: '100%', color: '#6a3fa0' }
+        { offset: '0%', color: '#cbb6f0' },
+        { offset: '100%', color: '#6d5bb5' }
       ],
-      core: 'radial-gradient(circle at 38% 32%, #fdf2ff 0%, #c79ae8 55%, #8a5cbb 100%)',
-      shadow: 'rgba(120, 70, 170, 0.28)',
-      // 三片向上（-30°/0°/30°），三片向下（150°/180°/210°）
-      // 这是鸢尾花最典型的“旗瓣朝上、垂瓣朝下”姿态
-      angles: [-32, 0, 32, 148, 180, 212],
-      // 向下的三片更大一些，模拟垂瓣
-      lowerScale: 1.12
+      sheen: { color: '#efe6ff', opacity: 0.5 },
+      stroke: '#5a48a0',
+      strokeWidth: 0.9,
+      core: '#b7a4e0',
+      coreRing: 'rgba(90, 72, 160, 0.42)',
+      stamen: '#7d68c4',
+      shadow: 'rgba(110, 90, 170, 0.26)',
+      layers: [
+        // 上三片（旗瓣）：扇形展开，两侧各外翻 46°，中间一片直立
+        { count: 3, radius: 26, scale: 0.86, angles: [-46, 0, 46] },
+        // 下三片（垂瓣）：向下对称展开，略小
+        { count: 3, radius: 25, scale: 0.78, angles: [134, 180, 226] }
+      ]
     },
 
-    /* 蓝玫瑰：12 瓣，深蓝到浅蓝，花瓣宽大圆润 */
+    /* 蓝玫瑰：15 片螺旋层叠，底层大、顶层小，深蓝 */
     blueRose: {
       label: '蓝玫瑰',
-      petalCount: 12,
-      radiusPercent: 30,
       viewBox: '0 0 100 132',
-      // 宽大圆润的瓣形，顶端接近半圆
-      path: 'M50 128 C 26 118, 10 100, 10 74 ' +
-            'C 10 44, 26 18, 50 8 ' +
-            'C 74 18, 90 44, 90 74 ' +
-            'C 90 100, 74 118, 50 128 Z',
+      // 宽圆的瓣，顶端接近半圆，基部略收
+      path: 'M50 126 C 28 118, 12 100, 12 74 ' +
+            'C 12 44, 28 14, 50 8 ' +
+            'C 72 14, 88 44, 88 74 ' +
+            'C 88 100, 72 118, 50 126 Z',
       fill: [
-        { offset: '0%', color: '#d8ecff' },
-        { offset: '42%', color: '#5b8bd6' },
-        { offset: '100%', color: '#1e3a6e' }
+        { offset: '0%', color: '#7fa8dd' },
+        { offset: '100%', color: '#23407a' }
       ],
-      core: 'radial-gradient(circle at 38% 32%, #eaf5ff 0%, #6d9cd8 55%, #2d4f80 100%)',
-      shadow: 'rgba(50, 90, 155, 0.30)'
+      sheen: { color: '#cfe2ff', opacity: 0.42 },
+      stroke: '#1b3363',
+      strokeWidth: 0.9,
+      core: '#2c4d8c',
+      coreRing: 'rgba(150, 185, 235, 0.4)',
+      stamen: '#5f86c9',
+      shadow: 'rgba(50, 85, 150, 0.28)',
+      layers: [
+        // 外层 8 片：最大、最外
+        { count: 8, radius: 26, scale: 1.0, offsetAngle: 0 },
+        // 中层 5 片：中号，错开 20° 形成螺旋错位
+        { count: 5, radius: 15, scale: 0.7, offsetAngle: 20 },
+        // 内层 2 片：最小，靠近花心
+        { count: 2, radius: 6, scale: 0.44, offsetAngle: 62 }
+      ]
     }
   };
 
@@ -898,11 +978,13 @@
 
   /* =====================================================================
    *  花卉品种：把配置写成 SVG <defs>，供花瓣 <use> 引用
+   *  —— 渐变只有两层（扁平到稍深），再加一层柔和高光，
+   *     配合同色系描边，做出插画感而不是 3D 塑料感。
    * ===================================================================== */
   function flowerStops(flower) {
     return flower.fill
-      .map(function (s) {
-        return '<stop offset="' + s.offset + '" stop-color="' + s.color + '" />';
+      .map(function (st) {
+        return '<stop offset="' + st.offset + '" stop-color="' + st.color + '" />';
       })
       .join('');
   }
@@ -911,85 +993,128 @@
     const defsEl = flowerEl.querySelector('defs');
     if (!defsEl) return;
 
-    // 每次重建：路径与渐变都跟着花种走，避免上一轮的花色残留
+    const sh = flower.sheen || { color: '#ffffff', opacity: 0.5 };
+
     defsEl.innerHTML =
-      '<linearGradient id="petalFill" x1="0.25" y1="0" x2="0.6" y2="1">' +
+      // 主渐变：自下而上，扁平两层
+      '<linearGradient id="petalFill" x1="0.5" y1="0" x2="0.5" y2="1">' +
         flowerStops(flower) +
       '</linearGradient>' +
-      '<linearGradient id="petalSheen" x1="0.1" y1="0.1" x2="0.9" y2="0.9">' +
-        '<stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />' +
-        '<stop offset="55%" stop-color="#ffffff" stop-opacity="0.1" />' +
-        '<stop offset="100%" stop-color="#ffffff" stop-opacity="0" />' +
+      // 柔和高光：只在瓣的上半部铺一层很淡的白
+      '<linearGradient id="petalSheen" x1="0.5" y1="0" x2="0.5" y2="0.62">' +
+        '<stop offset="0%" stop-color="' + sh.color + '" stop-opacity="' + sh.opacity + '" />' +
+        '<stop offset="100%" stop-color="' + sh.color + '" stop-opacity="0" />' +
       '</linearGradient>' +
       '<path id="petalPath" d="' + flower.path + '" />';
   }
 
   /* =====================================================================
-   *  花朵：按角度均匀生成花瓣
+   *  花朵：按「层」绘制
+   *  —— 每一层有自己的数量/半径/缩放/起始角。
+   *     先画背景层（大、靠外），再画前景层（小、靠内），叠加出饱满感。
+   *     所有花瓣仍然可点，掉落规则完全不变。
    * ===================================================================== */
   function buildFlower() {
     petalsEl.textContent = '';
 
     // 花种：URL ?flower=iris 可指定；否则用 CONFIG.flower
     const key = urlParams.get('flower') || CONFIG.flower;
-    const flower = FLOWERS[key] || FLOWERS.sakura;
+    const flower = FLOWERS[key] || FLOWERS.daisy;
     activeFlower = flower;
 
     renderFlowerDefs(flower);
 
-    // 花朵中心：跟随花种主色
-    if (flowerEl.querySelector('.flower-core')) {
-      flowerEl.querySelector('.flower-core').style.background = flower.core;
-    }
-    // 花瓣投影颜色
+    // 花心与描边色
     flowerEl.style.setProperty('--petal-shadow', flower.shadow);
+    flowerEl.style.setProperty('--core-fill', flower.core);
+    flowerEl.style.setProperty('--core-ring', flower.coreRing || 'rgba(120, 100, 60, 0.35)');
+    flowerEl.style.setProperty('--stamen-color', flower.stamen || flower.core);
 
-    const count = Math.max(1, Math.min(16, Number(flower.petalCount) || 6));
-    const radius = Number(flower.radiusPercent) || 29;
-    totalPetals = count;
+    // 渲染细花蕊
+    renderStamens(flower);
 
-    for (let i = 0; i < count; i += 1) {
-      // 有 angles 的花种（如鸢尾）用自定义角度分布，否则均匀排列
-      const angle = flower.angles
-        ? flower.angles[i % flower.angles.length]
-        : (360 / count) * i;                       // 0° 在正上方，顺时针排列
-      const rad = (angle * Math.PI) / 180;
-      const tilt = angle;
+    // ---- 按层生成花瓣 ----
+    const layers = Array.isArray(flower.layers) && flower.layers.length
+      ? flower.layers
+      : [{ count: 12, radius: 30, scale: 1 }];
 
-      // 鸢尾向下的垂瓣放大一些
-      const isLower = flower.lowerScale && angle > 90 && angle < 270;
+    // 统计总瓣数（掉落逻辑靠它判断最后一片）
+    let total = 0;
+    layers.forEach(function (L) { total += Number(L.count) || 0; });
+    totalPetals = total;
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'petal';
-      // 以花朵中心为原点，按极坐标摆位
-      btn.style.left = (50 + radius * Math.sin(rad)).toFixed(3) + '%';
-      btn.style.top = (50 - radius * Math.cos(rad)).toFixed(3) + '%';
-      btn.setAttribute('aria-label', '第 ' + (i + 1) + ' 片花瓣，点击占卜');
+    let petalIndex = 0;
 
-      const extraScale = isLower ? flower.lowerScale : 1;
+    layers.forEach(function (L) {
+      const n = Math.max(1, Number(L.count) || 1);
+      const radius = Number(L.radius) || 28;
+      const layerScale = Number(L.scale) || 1;
+      const offset = Number(L.offsetAngle) || 0;
 
-      // 每片花瓣用同一段 SVG 路径，旋转朝外
-      btn.innerHTML =
-        '<svg class="petal-shape" viewBox="' + flower.viewBox + '" ' +
-        'style="--tilt:' + tilt + 'deg;--petal-scale-local:' + extraScale + '" ' +
-        'aria-hidden="true" focusable="false">' +
-        '<use href="#petalPath" fill="url(#petalFill)"></use>' +
-        '<use href="#petalPath" fill="url(#petalSheen)"></use>' +
-        '</svg>';
+      for (let i = 0; i < n; i += 1) {
+        // 有 angles 的层用绝对角度（鸢尾），否则按层内均分 + 起始偏移
+        const angle = Array.isArray(L.angles)
+          ? L.angles[i % L.angles.length]
+          : (360 / n) * i + offset;
 
-      btn.addEventListener('click', function () {
-        onPetalClick(btn);
-      });
+        const rad = (angle * Math.PI) / 180;
 
-      petalsEl.appendChild(btn);
-    }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'petal';
+        btn.style.left = (50 + radius * Math.sin(rad)).toFixed(3) + '%';
+        btn.style.top = (50 - radius * Math.cos(rad)).toFixed(3) + '%';
+        petalIndex += 1;
+        btn.setAttribute('aria-label', '第 ' + petalIndex + ' 片花瓣，点击占卜');
 
-    // 花瓣数量变了，花朵大小要跟着调整，避免多瓣时挤成一团。
-    // 之前的系数偏小（15 瓣只剩 0.62），整体看起来比 6 瓣小很多，
-    // 这里往上提，让不同花种在屏幕上占据的直径尽量接近。
-    const scale = count > 12 ? 0.78 : count > 8 ? 0.88 : 1;
+        // 花瓣：底色 + 高光 + 同色细描边（描边是最后一笔，保证边缘清晰）
+        btn.innerHTML =
+          '<svg class="petal-shape" viewBox="' + flower.viewBox + '" ' +
+          'preserveAspectRatio="none" ' +
+          'style="--tilt:' + angle + 'deg;--petal-scale-local:' + layerScale + '" ' +
+          'aria-hidden="true" focusable="false">' +
+          '<use href="#petalPath" fill="url(#petalFill)"></use>' +
+          '<use href="#petalPath" fill="url(#petalSheen)"></use>' +
+          '<use href="#petalPath" fill="none" stroke="' + (flower.stroke || '#d8c9a8') +
+            '" stroke-width="' + (flower.strokeWidth || 0.9) +
+            '" stroke-linejoin="round"></use>' +
+          '</svg>';
+
+        btn.addEventListener('click', function () {
+          onPetalClick(btn);
+        });
+
+        petalsEl.appendChild(btn);
+      }
+    });
+
+    // 整体缩放：层数多、瓣数多时略收一点，保证不同花种视觉大小接近
+    const scale = total > 20 ? 0.76 : total > 14 ? 0.82 : total > 10 ? 0.9 : 1;
     petalsEl.style.setProperty('--petal-scale', scale);
+  }
+
+  /* ---- 细花蕊：围绕花心的一小圈点 ---- */
+  function renderStamens(flower) {
+    let wrap = flowerEl.querySelector('.flower-stamens');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'flower-stamens';
+      wrap.setAttribute('aria-hidden', 'true');
+      // 放在花瓣之上、便签之下
+      flowerEl.appendChild(wrap);
+    }
+    wrap.textContent = '';
+
+    const count = flower.stamenCount || 10;
+    for (let i = 0; i < count; i += 1) {
+      const dot = document.createElement('span');
+      const a = (360 / count) * i;
+      // 半径在 0.10–0.135 之间轻微跳动，看起来更自然
+      const r = -(0.105 + (i % 3) * 0.012);
+      dot.style.setProperty('--a', a + 'deg');
+      dot.style.setProperty('--r', r.toFixed(3));
+      wrap.appendChild(dot);
+    }
   }
 
   /* =====================================================================
@@ -1017,64 +1142,97 @@
   }
 
   /* =====================================================================
-   *  照片悬挂系统
-   *  —— 每掉落一片花瓣，绳子从左到右均匀挂上一张宝丽来照片。
-   *  照片 = 日历的一天：掉落顺序 1,2,3... 直接映射到第 1,2,3... 天。
+   *  照片墙（线索板 / 回忆墙）
+   *  —— 每掉落一片花瓣，就在墙上钉一张大张宝丽来。
+   *     照片散落在视口上方与两侧，彼此可以重叠，用红色毛线相连。
+   *     照片 = 日历的一天：掉落顺序 1,2,3... 直接映射第 1,2,3... 天。
    * ===================================================================== */
   const PHOTO = CONFIG.photos;
 
-  // 绳子的竖直位置：紧贴标题下方
-  function computeRopeY() {
-    const vh = window.innerHeight;
-    const header = document.querySelector('.site-header');
-    if (header) {
-      const r = header.getBoundingClientRect();
-      // 标题底边往下让 16px
-      return Math.round(r.bottom + 16);
-    }
-    return Math.round(vh * PHOTO.ropeTopPercent);
+  // 照片宽度：与 CSS 的 clamp(180px, 20vw, 260px) 保持一致
+  function photoWidth() {
+    return Math.max(180, Math.min(260, window.innerWidth * 0.2));
   }
 
-  // 根据视口计算照片尺寸与绳子位置
-  function photoMetrics() {
+  // 照片整体高度（图片区 4:3 + 上下白边 + 底部 Day N 条）
+  function photoHeight(w) {
+    return Math.round(w * 0.75 + 10 + 10 + 26);
+  }
+
+  // 照片墙的可用矩形（相对视口）
+  // —— 按照片自身尺寸内缩，保证每张照片的「中心点」都能让整张照片留在屏内
+  function wallRect(count) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const margin = Math.max(14, Math.min(PHOTO.sideMargin, vw * 0.05));
-    // 按可用宽度均分给每张照片，但不再额外扣 gap，让照片尽量大；
-    // 间距交给 photoLeftFor 里的轻微重叠/错位来消化。
-    const perSlot = vw / (totalPetals + 1);
-    const ropeY = computeRopeY();
-    // 同时受高度约束：照片 + 花朵 + 标题都要塞进一屏，避免出现纵向滚动条
-    const headerH = (function () {
-      const h = document.querySelector('.site-header');
-      return h ? h.getBoundingClientRect().height + 60 : 120;
-    })();
-    const roomForPhoto = vh - ropeY - headerH - 40;
 
-    const size = Math.max(
-      PHOTO.minSize,
-      Math.min(
-        PHOTO.maxSize,
-        Math.round(perSlot * 1.28),
-        Math.round(roomForPhoto)
-      )
-    );
+    const w = photoWidth();
+    const h = photoHeight(w);
+
+    // 左右：至少留出半个照片宽 + 一点边
+    const padX = Math.max(Math.round(vw * 0.02), Math.round(w * 0.5) + 8);
+    // 顶部：照片中心的 y 至少要等于「标题底边 + 半张照片高」，
+    // 这样整张照片的顶边都落在标题下方，不会压住「花瓣占卜」标题。
+    const header = document.querySelector('.site-header');
+    const headerBottom = header ? header.getBoundingClientRect().bottom : vh * 0.16;
+    const top = Math.round(headerBottom + h * 0.5 + 10);
+
+    // 底部：照片可以延伸到花朵后面（花朵在前景 z-index 更高，会盖住照片），
+    // 但不要贴到视口最底边，也不超过 wallBottom 比例。
+    const limitByRatio = Math.round(vh * (PHOTO.wallBottom || 0.72));
+    const bottom = Math.min(limitByRatio, vh - h * 0.5);
+
     return {
-      size: size,
-      margin: margin,
-      ropeY: ropeY,
-      usable: Math.max(60, vw - margin * 2)
+      x: padX,
+      y: top,
+      w: Math.max(40, vw - padX * 2),
+      h: Math.max(40, bottom - top),
+      photoW: w,
+      photoH: h
     };
   }
 
-  // 第 index 张照片（0 起）在绳子上的水平位置（照片左边缘）
-  // 不再严格等分：每张在自己的槽位里带一点随机横向偏移，打破规整感
-  function photoLeftFor(index, m) {
-    const slot = m.usable / totalPetals;
-    const center = m.margin + slot * (index + 0.5);
-    // 偏移量限制在「槽位的一小部分」内，保证不会挤到隔壁
-    const jitterX = (Math.random() - 0.5) * Math.min(26, slot * 0.34);
-    return Math.round(center + jitterX - m.size / 2);
+  /* ---- 散布算法 ----
+   * 把墙面按「照片尺寸」切成网格，每张照片落在自己的格子里，
+   * 再在格子剩余的空白里做小幅随机偏移。
+   * 这样照片之间只会有轻微重叠，不会挤成一堆。
+   */
+  function scatterSlot(index, count, rect) {
+    const pw = rect.photoW;
+    const ph = rect.photoH;
+
+    // 列数：按照片宽度的 0.82 倍计，允许相邻照片轻微重叠
+    const fitCols = Math.max(1, Math.floor(rect.w / (pw * 0.82)));
+    const cols = Math.min(count, fitCols);
+    const rows = Math.max(1, Math.ceil(count / cols));
+
+    const cellW = rect.w / cols;
+    const cellH = rect.h / rows;
+
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+
+    const cellCx = rect.x + cellW * (col + 0.5);
+    const cellCy = rect.y + cellH * (row + 0.5);
+
+    // 允许的抖动：格子比照片大出来的部分的一半（留 8px 余量）
+    const slackX = Math.max(0, (cellW - pw) / 2 - 8);
+    const slackY = Math.max(0, (cellH - ph) / 2 - 8);
+
+    // 抖动只在第一次显影时定下，之后保持在 dataset 上，
+    // 否则每加一张照片、旧照片都会重新乱跳。
+    const el = photoEls[index];
+    let jx = el ? Number(el.dataset.jx) : NaN;
+    let jy = el ? Number(el.dataset.jy) : NaN;
+    if (!Number.isFinite(jx)) {
+      jx = (Math.random() * 2 - 1) * slackX;
+      if (el) el.dataset.jx = String(jx);
+    }
+    if (!Number.isFinite(jy)) {
+      jy = (Math.random() * 2 - 1) * slackY;
+      if (el) el.dataset.jy = String(jy);
+    }
+
+    return { cx: cellCx + jx, cy: cellCy + jy };
   }
 
   function buildPhotoEl(index) {
@@ -1086,54 +1244,109 @@
     a.dataset.day = String(day);
     a.setAttribute('aria-label', '第 ' + day + ' 天的照片，点击查看当天日记');
 
-    // 随机倾角：范围由 CONFIG 控制，正负都有，看起来是随手挂上去的
-    const range = Number(PHOTO.tiltRange) || 13;
+    // 随机倾角 -8° ~ 8°
+    const range = Number(PHOTO.tiltRange) || 8;
     const tilt = (Math.random() * range * 2 - range).toFixed(1);
     a.style.setProperty('--tilt', tilt + 'deg');
 
-    // 每张照片的上下微错位，不要排成一条死板的直线
-    const jitterY = Number(PHOTO.jitterY) || 0;
-    a.dataset.jitterY = String(
-      Math.round((Math.random() * 2 - 1) * jitterY)
-    );
-
     a.innerHTML =
       '<span class="photo-pin" aria-hidden="true"></span>' +
-      '<span class="photo-img" aria-hidden="true"></span>' +
+      '<span class="photo-img" aria-hidden="true">' +
+        '<span class="photo-daynum">' + day + '</span>' +
+      '</span>' +
       '<span class="photo-day">Day ' + day + '</span>';
 
     return a;
   }
 
-  function layoutPhoto(el, index) {
-    const m = photoMetrics();
-    const jitterY = Number(el.dataset.jitterY) || 0;
-    el.style.left = photoLeftFor(index, m) + 'px';
-    el.style.top = (m.ropeY + jitterY) + 'px';
-    el.style.width = m.size + 'px';
+  // 按当前数量重新散布所有照片
+  function scatterAll() {
+    const list = photoEls.filter(Boolean);
+    const count = list.length;
+    if (!count) return;
+    const rect = wallRect(count);
+
+    // 关键：按「索引」排列，不按天数，保证视觉分布稳定
+    list.forEach(function (el, i) {
+      const pos = scatterSlot(i, count, rect);
+      // left/top 用负 margin 换算成「中心点」定位，便于散布算法思考
+      el.style.marginLeft = Math.round(-rect.photoW / 2) + 'px';
+      el.style.marginTop = Math.round(-rect.photoH / 2) + 'px';
+      el.style.left = Math.round(pos.cx) + 'px';
+      el.style.top = Math.round(pos.cy) + 'px';
+    });
+
+    drawYarn();
   }
 
-  // 在绳子对应位置挂一张照片（掉落动画结束后调用）
+  /* ---- 红色毛线：把相邻照片连起来 ---- */
+  function drawYarn() {
+    if (!PHOTO.yarn) return;
+    const wall = photoStageEl.querySelector('.photo-wall');
+    if (!wall) return;
+    let svg = wall.querySelector('.photo-yarn');
+
+    const list = photoEls.filter(Boolean);
+    if (list.length < 2) {
+      if (svg) svg.innerHTML = '';
+      return;
+    }
+
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'photo-yarn');
+      svg.setAttribute('aria-hidden', 'true');
+      wall.insertBefore(svg, wall.firstChild);
+    }
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    svg.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
+    svg.setAttribute('preserveAspectRatio', 'none');
+
+    // 取每张照片的「针尖」位置作为连线点
+    let d = '';
+    list.forEach(function (el, i) {
+      const r = el.getBoundingClientRect();
+      const px = r.left + r.width / 2;
+      const py = r.top + 14;
+      d += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
+    });
+
+    svg.innerHTML = '<path d="' + d.trim() + '" />';
+  }
+
+  // 在墙上钉一张照片（掉落动画结束后调用）
   function hangPhoto(index) {
     if (!photoStageEl) return;
     // 已经挂过这一张就不再重复（防止定时器与快速点击叠加）
     if (photoEls[index]) return;
 
     const el = buildPhotoEl(index);
-    layoutPhoto(el, index);
     el.dataset.index = String(index);
-    photoStageEl.appendChild(el);
+
+    const wall = photoStageEl.querySelector('.photo-wall');
+    (wall || photoStageEl).appendChild(el);
     photoEls[index] = el;
 
-    // 如果画廊已经打开（最后几片花瓣还在下落时结果就出现了），
-    // 新照片要直接以画廊布局出现，不能落在绳子坐标上。
+    // 宽度由 CSS 的 clamp 控制，不在这里写死
+    el.style.width = '';
+
+    // 位置：先给一个临时位置，随后统一重新散布
+    el.style.left = '0px';
+    el.style.top = '0px';
+    el.style.marginLeft = '0px';
+    el.style.marginTop = '0px';
+
     if (galleryOpen) {
       el.classList.add('is-visible');
       relayoutGallery(false);
       return;
     }
 
-    // 下一帧再加 is-visible，让「从上掉下来 + 淡入放大」的过渡真正播放
+    scatterAll();
+
+    // 下一帧再加 is-visible，让「落下来 + 淡入放大」的过渡真正播放
     window.requestAnimationFrame(function () {
       window.requestAnimationFrame(function () {
         el.classList.add('is-visible');
@@ -1143,28 +1356,33 @@
 
   // 重新排布所有照片（窗口尺寸变化时）
   function layoutAllPhotos() {
-    for (let i = 0; i < photoEls.length; i += 1) {
-      if (photoEls[i]) layoutPhoto(photoEls[i], i);
+    if (galleryOpen) {
+      relayoutGallery(false);
+    } else {
+      scatterAll();
     }
   }
 
-  // 清空绳子（重新占卜时）
+  // 清空照片墙（重新占卜时）
   function clearPhotos() {
     photoEls = [];
     galleryOpen = false;
     if (!photoStageEl) return;
     photoStageEl.classList.remove('is-gallery');
-    photoStageEl.style.transform = '';
 
-    // 只移除照片，保留绳子
-    const photos = photoStageEl.querySelectorAll('.photo');
+    const wall = photoStageEl.querySelector('.photo-wall');
+    if (!wall) return;
+
+    const photos = wall.querySelectorAll('.photo');
     for (let i = 0; i < photos.length; i += 1) {
       if (photos[i].parentNode) photos[i].parentNode.removeChild(photos[i]);
     }
+    const svg = wall.querySelector('.photo-yarn');
+    if (svg) svg.innerHTML = '';
   }
 
-  // 已挂上的照片列表（按天数从小到大排序）
-  // 掉落动画时长是随机的，先点的花瓣不一定先挂上，
+  // 已钉上的照片列表（按天数从小到大排序）
+  // 掉落动画时长是随机的，先点的花瓣不一定先钉上，
   // 所以画廊里必须按 Day 数字重新排序，否则会看到 4,3,2,1 这种乱序。
   function photoList() {
     const list = [];
@@ -1188,7 +1406,7 @@
     relayoutGallery(true);
   }
 
-  // 计算并套用画廊网格；animate=false 时不改随机倾角（用于新增照片）
+  // 计算并套用画廊网格；resetTilt=false 时不改随机倾角（用于新增照片）
   function relayoutGallery(resetTilt) {
     if (!photoStageEl || !galleryOpen) return;
 
@@ -1199,48 +1417,55 @@
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
-    // 底部给结果面板留出空间
-    const reservedBottom = 190;
-    const availH = Math.max(160, vh - reservedBottom - 40);
+    // 结果面板实际占用的高度（画完再量，比写死更准）
+    const resultEl = document.getElementById('result');
+    const resultH = resultEl && !resultEl.hidden
+      ? Math.round(resultEl.getBoundingClientRect().height)
+      : 150;
 
-    // 自动挑选列数，保证整体不超出视口（照片变大后列数要相应减少）
-    const maxCols = Math.max(2, Math.min(count, Math.floor((vw - 40) / 150)));
-    const cols = Math.min(count, maxCols);
-    const rows = Math.ceil(count / cols);
+    const topPad = 20;
+    const bottomPad = resultH + 28;
+    const availH = Math.max(120, vh - topPad - bottomPad);
+    const availW = vw - 24;
 
-    // 照片在画廊里的尺寸：同时受宽度与高度约束（比之前大一号）
-    // 倾斜占用额外空间，所以宽高各预留 18px
-    const size = Math.max(
-      60,
-      Math.min(
-        186,
-        Math.floor((vw - 56) / cols) - 18,
-        Math.floor(availH / rows) - 46
-      )
-    );
+    // 找「能让照片最大」的列数：枚举列数，选最终照片宽度最大的方案
+    let best = null;
+    for (let c = 1; c <= count; c += 1) {
+      const rows = Math.ceil(count / c);
+      // 宽度受可用宽 / 列数约束，高度受可用高 / 行数约束（每格含底部日期条）
+      const wByW = Math.floor(availW / c) - 10;
+      const wByH = Math.floor(availH / rows / 1.30) - 6;
+      const w = Math.min(wByW, wByH, 200);
+      if (!best || w > best.w) best = { cols: c, rows: rows, w: w };
+    }
 
-    const gapX = 18;
-    const cellH = size + 38;          // 含底部 Day N 小字
-    const gapY = 14;
+    const cols = best.cols;
+    const rows = best.rows;
+    const w = Math.max(56, best.w);
 
-    const totalW = cols * size + (cols - 1) * gapX;
+    const gapX = 10;
+    const cellH = Math.round(w * 1.30) + 8;
+    const gapY = 10;
+
+    const totalW = cols * w + (cols - 1) * gapX;
     const totalH = rows * cellH + (rows - 1) * gapY;
 
     const startX = Math.round((vw - totalW) / 2);
-    const startY = Math.max(52, Math.round((availH - totalH) / 2) + 20);
+    const startY = Math.round(topPad + Math.max(0, (availH - totalH) / 2));
 
     // 画廊里保留一点倾斜，不要排成一板一眼的网格
-    const range = (Number(PHOTO.tiltRange) || 13) * 0.5;
+    const range = (Number(PHOTO.tiltRange) || 8) * 0.6;
 
     for (let i = 0; i < count; i += 1) {
       const el = list[i];
       const col = i % cols;
       const row = Math.floor(i / cols);
 
-      el.style.width = size + 'px';
-      el.style.left = Math.round(startX + col * (size + gapX)) + 'px';
+      el.style.width = w + 'px';
+      el.style.marginLeft = '0px';
+      el.style.marginTop = '0px';
+      el.style.left = Math.round(startX + col * (w + gapX)) + 'px';
       el.style.top = Math.round(startY + row * (cellH + gapY)) + 'px';
-      // 画廊里重新给一个小角度，看起来像随手钉在板子上
       if (resetTilt) {
         const t = (Math.random() * range * 2 - range).toFixed(1);
         el.style.setProperty('--tilt', t + 'deg');
@@ -1429,26 +1654,10 @@
   buildFlower();
   restartBtn.addEventListener('click', resetRound);
 
-  // 绳子位置与照片排布跟随视口
-  function placeRope() {
-    const m = photoMetrics();
-    const ropeEl = document.getElementById('rope');
-    if (ropeEl) ropeEl.style.top = m.ropeY + 'px';
-    photoStageEl.style.height = (m.ropeY + m.size + 60) + 'px';
-
-    // 照片吊在绳子下方：顶端在绳子处，向下延伸。
-    // 花朵顶边必须让到「绳子 + 整张照片高度 + 一点空隙」之下。
-    // 注意：照片是歪的，旋转会把外接矩形撑高，所以要用旋转后的真实高度，
-    // 只用 style.width 会低估，导致照片压住花瓣。
-    const tiltRad = (Math.abs(Number(PHOTO.tiltRange) || 13) * Math.PI) / 180;
-    const photoW = m.size;
-    const photoH = Math.round(photoW * 1.12) + 14;       // 图片区 + 底部 Day N 条
-    const rotatedH = Math.round(
-      photoW * Math.sin(tiltRad) + photoH * Math.cos(tiltRad)
-    );
-    const jitter = Number(PHOTO.jitterY) || 0;
-    const neededBottom = m.ropeY + jitter + rotatedH + 14;
-
+  // 照片墙与花朵的位置协调
+  // —— 照片墙铺满视口上方，花朵落在下方前景，两者靠 CSS 的 --photo-band 分开
+  function placeWall() {
+    const rect = wallRect();
     const pageEl = document.querySelector('.page');
     const header = document.querySelector('.site-header');
     if (!pageEl || !header) return;
@@ -1459,24 +1668,21 @@
     const gap = parseFloat(pageStyle.rowGap) || 0;
     const naturalTop = padTop + header.getBoundingClientRect().height + gap;
 
-    // 花朵高度用实测值，别去解析 --stage（那是 clamp() 字符串）
     const flowerEl = document.querySelector('.flower');
     const flowerH = flowerEl ? flowerEl.getBoundingClientRect().height : 300;
 
-    // 想要的照片带高度
-    const want = Math.max(0, Math.round(neededBottom - naturalTop));
-    // 可用余量：必须把上下内边距、标题、花朵都算进去，否则矮屏会出现纵向滚动条
+    // 花朵顶边希望落在「照片墙下沿」附近，但不能把页面顶出滚动条
+    const want = Math.max(0, Math.round(rect.y + rect.h - naturalTop));
     const room = Math.round(
       window.innerHeight - naturalTop - flowerH - padBottom - 12
     );
     const band = Math.max(0, Math.min(want, room));
 
     document.documentElement.style.setProperty('--photo-band', band + 'px');
-    photoStageEl.dataset.bottom = String(neededBottom);
   }
 
   window.addEventListener('resize', function () {
-    placeRope();
+    placeWall();
     if (galleryOpen) {
       // 画廊态下重新计算中央排布（不重建 DOM，照片不会闪烁）
       relayoutGallery(false);
@@ -1485,7 +1691,7 @@
     }
   });
 
-  placeRope();
+  placeWall();
 })();
 </script>
 </body>
