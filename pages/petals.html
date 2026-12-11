@@ -1456,6 +1456,13 @@
     el.style.marginLeft = '0px';
     el.style.marginTop = '0px';
 
+    // 本轮已结束时，后到的照片要立刻解锁并补存一次，
+    // 否则它会是最后几张里唯一保持锁定状态的（点击无效）
+    if (roundFinished) {
+      unlockOne(el);
+      saveWall();
+    }
+
     if (galleryOpen) {
       el.classList.add('is-visible');
       relayoutGallery(false);
@@ -1518,20 +1525,23 @@
    *  —— 占卜结束（全部花瓣掉光）才解锁：指针手型、放大、发光边框、可跳转。
    *     同时把本轮照片写进 localStorage，供日历页渲染背景照片墙。
    * ===================================================================== */
-  function unlockPhotos() {
-    const list = photoList();
-    list.forEach(function (el) {
-      el.dataset.locked = '0';
-      el.classList.remove('is-locked');
-      el.classList.add('is-unlocked');
+  // 解锁单张照片
+  function unlockOne(el) {
+    if (!el) return;
+    el.dataset.locked = '0';
+    el.classList.remove('is-locked');
+    el.classList.add('is-unlocked');
 
-      // 解锁后才写入跳转地址
-      const day = el.dataset.day;
-      el.href = './calendar.html?day=' + day;
-      el.setAttribute('aria-disabled', 'false');
-      el.setAttribute('tabindex', '0');
-      el.setAttribute('aria-label', '第 ' + day + ' 天的照片，点击查看当天日记');
-    });
+    // 解锁后才写入跳转地址
+    const day = el.dataset.day;
+    el.href = './calendar.html?day=' + day;
+    el.setAttribute('aria-disabled', 'false');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-label', '第 ' + day + ' 天的照片，点击查看当天日记');
+  }
+
+  function unlockPhotos() {
+    photoList().forEach(unlockOne);
   }
 
   // 把本轮照片（天数 + 花种）存给日历页
@@ -1771,6 +1781,13 @@
     roundFinished = true;
     unlockPhotos();
     saveWall();
+
+    // 兜底：最后几片花瓣的照片可能还在挂载队列里，
+    // 等它们落位后再补一次解锁与保存
+    window.setTimeout(function () {
+      unlockPhotos();
+      saveWall();
+    }, 900);
 
     // 照片汇聚到屏幕中央，进入可仔细查看的画廊态
     openGallery();
