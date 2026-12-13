@@ -157,13 +157,16 @@
   .vase-entry {
     position: fixed;
     left: clamp(16px, 3.6vw, 54px);
-    /* 抬高到木桌范围内（木桌从视口约 58% 处开始），
-       确保整个花瓶落在桌面上，不跨墙面/桌面的交界线 */
-    bottom: clamp(30px, 5.5vh, 62px);
+    /* 抬到桌面纵深位置（木桌从视口约 58% 起），
+       不贴屏幕最下缘，也不跨墙面/桌面交界线 */
+    bottom: clamp(64px, 13vh, 150px);
     z-index: 30;
     display: block;
-    width: 100px;
-    height: 136px;
+    width: 84px;
+    height: 114px;
+    /* 中远景位置 → 按比例缩小 */
+    transform: scale(0.86);
+    transform-origin: left bottom;
     padding: 0;
     margin: 0;
     border: none;
@@ -182,10 +185,10 @@
     content: '';
     position: absolute;
     left: 50%;
-    bottom: -9px;
-    width: 78px;
-    height: 16px;
-    margin-left: -39px;
+    bottom: -8px;
+    width: 66px;
+    height: 14px;
+    margin-left: -33px;
     border-radius: 50%;
     background: radial-gradient(ellipse at 50% 42%,
       rgba(52, 34, 20, 0.52) 0%,
@@ -211,10 +214,10 @@
     position: absolute;
     left: 50%;
     /* 底部对准瓶口（瓶身高 66px，瓶口在顶端） */
-    bottom: 58px;
-    width: 100px;
-    height: 78px;
-    margin-left: -50px;
+    bottom: 56px;
+    width: 84px;
+    height: 70px;
+    margin-left: -42px;
     /* 摇晃的支点在瓶口 */
     transform-origin: 50% 100%;
     /* 触发的摇晃动画在 hover 里 */
@@ -317,9 +320,9 @@
     position: absolute;
     left: 50%;
     bottom: 0;
-    width: 68px;
-    height: 66px;
-    margin-left: -34px;
+    width: 58px;
+    height: 58px;
+    margin-left: -29px;
     border-radius: 34px 34px 18px 18px / 28px 28px 15px 15px;
     /* 陶土材质：径向渐变做出圆柱体（左亮右暗 + 中间受光高光） */
     background:
@@ -421,8 +424,7 @@
   body:has(.view-blog:not([hidden])) .wall-layer,
   body:has(.view-blog:not([hidden])) .vase-entry,
   body:has(.view-blog:not([hidden])) .phone-widget,
-  body:has(.view-blog:not([hidden])) .closed-book,
-  body:has(.view-blog:not([hidden])) .reopen-journal {
+  body:has(.view-blog:not([hidden])) .closed-book {
     display: none;
   }
 
@@ -431,7 +433,8 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: flex-start;
-    gap: 20px;
+    /* ±10° 旋转会让外接矩形比自身宽约 27%，gap 必须大于这个增量才不会互相压住 */
+    gap: 34px;
     height: 100%;
     padding: 10px 40px 0;
     width: max-content;
@@ -617,56 +620,6 @@
     z-index: 3;
   }
 
-  /* 重新打开日记的悬浮按钮 */
-  .reopen-journal {
-    position: fixed;
-    left: 50%;
-    bottom: clamp(20px, 4vh, 46px);
-    z-index: 40;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 44px;
-    padding: 0 20px;
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    border-radius: 999px;
-    background: rgba(255, 253, 249, 0.9);
-    color: #7a5c3e;
-    font-family: inherit;
-    font-size: 13.5px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    box-shadow: 0 12px 28px rgba(120, 90, 60, 0.24);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    /* 默认隐藏，合上时才出现 */
-    opacity: 0;
-    transform: translate(-50%, 14px) scale(0.94);
-    pointer-events: none;
-    transition: opacity 0.34s ease, transform 0.34s ease;
-  }
-
-  .reopen-journal[hidden] {
-    display: none;
-  }
-
-  body.journal-closed .reopen-journal {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
-    pointer-events: auto;
-  }
-
-  .reopen-journal:hover {
-    background: #ffffff;
-    box-shadow: 0 16px 34px rgba(120, 90, 60, 0.3);
-  }
-
-  .reopen-journal:focus-visible {
-    outline: 2px solid #b98a5e;
-    outline-offset: 3px;
-  }
-
   /* 桌面照片墙是 fixed 定位，不参与文档流，不会撑高页面；
      但 .wrap 自身高度 + body padding 在矮屏上可能超出视口，
      这里让 body 允许纵向滚动（内容确实需要滚动时），
@@ -685,19 +638,22 @@
     left: 50%;
     top: 50%;
     z-index: 5;
-    width: min(62vw, 330px);
-    height: min(72vh, 420px);
+    /* 台历总尺寸：宽度决定整体比例；高宽比约 1.25:1（含底座） */
+    width: min(44vw, 250px);
+    height: min(56vh, 338px);
     margin: 0;
     padding: 0;
     border: 0;
     background: transparent;
     cursor: pointer;
-    /* 默认隐藏，合上时才出现 */
     opacity: 0;
-    transform: translate(-50%, -44%) scale(0.9);
+    transform: translate(-50%, -46%) scale(0.94);
     pointer-events: none;
-    transition: opacity 0.42s ease 0.1s,
-      transform 0.46s cubic-bezier(0.22, 0.61, 0.36, 1) 0.1s;
+    transition: opacity 0.42s ease 0.08s,
+      transform 0.44s cubic-bezier(0.22, 0.61, 0.36, 1) 0.08s,
+      filter 0.3s ease;
+    /* 整体投影：含背板与底座，统一向右下投在桌面 */
+    filter: drop-shadow(10px 16px 16px rgba(70, 50, 30, 0.3));
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -711,9 +667,10 @@
     pointer-events: auto;
   }
 
-  /* 悬停：极轻微抬起，不改变背景 */
-  .closed-book:hover {
-    transform: translate(-50%, -50%) scale(1.02);
+  /* 悬停：整体升起 2px，阴影加深，提示可点击 */
+  body.journal-closed .closed-book:hover {
+    transform: translate(-50%, calc(-50% - 2px)) scale(1);
+    filter: drop-shadow(12px 20px 22px rgba(70, 50, 30, 0.4));
   }
 
   .closed-book:focus {
@@ -726,188 +683,175 @@
     border-radius: 6px;
   }
 
-  /* ===== 背板：贴在三角支架上的那张硬纸卡 ===== */
-  /* 用透视做出「向后仰」的角度 */
+  /* ===== 日历本：长方形页面（高宽比 1.2:1） ===== */
   .cal-board {
     position: absolute;
-    left: 7%;
-    right: 7%;
+    left: 50%;
     top: 0;
-    height: 60%;
+    width: 74%;
+    height: 67%;
+    margin-left: -37%;
     z-index: 2;
-    border-radius: 4px;
-    transform: perspective(900px) rotateX(6deg);
+    border-radius: 3px;
+    /* 略微后仰，符合立式台历的透视 */
+    transform: perspective(760px) rotateX(4.5deg);
     transform-origin: 50% 100%;
     background:
-      /* 纸面细微纹理 */
       repeating-linear-gradient(90deg,
-        rgba(150, 128, 100, 0.05) 0 1px,
+        rgba(150, 128, 100, 0.045) 0 1px,
         transparent 1px 4px),
-      linear-gradient(180deg, #fbf5e8 0%, #f4ead6 62%, #ece0c8 100%);
+      linear-gradient(180deg, #fcf7ec 0%, #f6eddb 64%, #efe4cf 100%);
     box-shadow:
-      /* 立起来的卡纸在桌面上的投影 */
-      6px 10px 22px rgba(80, 55, 32, 0.28),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.7),
-      inset 0 0 0 2px rgba(178, 152, 112, 0.22);
+      inset 0 0 0 1px rgba(255, 255, 255, 0.8),
+      inset 0 0 0 2px rgba(178, 152, 112, 0.2),
+      0 2px 6px rgba(80, 55, 32, 0.16);
   }
 
-  /* 背板上的日历印刷：一个大号月份 + 几条日期格线 */
   .cal-board::before {
     content: '日历';
     position: absolute;
     left: 0;
     right: 0;
-    top: 12%;
+    top: 9%;
     text-align: center;
     font-family: "Songti SC", "SimSun", "宋体", Georgia, serif;
-    font-size: clamp(15px, 3vw, 20px);
+    font-size: clamp(12px, 2.2vw, 15px);
     font-weight: 600;
-    letter-spacing: 0.4em;
-    text-indent: 0.4em;
-    color: #a08a63;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+    letter-spacing: 0.36em;
+    text-indent: 0.36em;
+    color: #a98f66;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
   }
 
   .cal-board::after {
     content: '';
     position: absolute;
-    left: 14%;
-    right: 14%;
-    top: 30%;
-    bottom: 12%;
-    /* 日期格：两层线性渐变画出横线与竖线 */
+    left: 12%;
+    right: 12%;
+    top: 24%;
+    bottom: 9%;
     background-image:
       repeating-linear-gradient(180deg,
-        rgba(160, 140, 108, 0.34) 0 1px,
-        transparent 1px calc(100% / 5)),
+        rgba(163, 141, 106, 0.3) 0 1px,
+        transparent 1px calc(100% / 6)),
       repeating-linear-gradient(90deg,
-        rgba(160, 140, 108, 0.34) 0 1px,
-        transparent 1px calc(100% / 4));
-    background-size: 100% 100%, 100% 100%;
-    opacity: 0.85;
+        rgba(163, 141, 106, 0.3) 0 1px,
+        transparent 1px calc(100% / 5));
+    opacity: 0.8;
   }
 
-  /* ===== 金属线圈：把卡纸和底座连着的那几个环 ===== */
+  /* ===== 线圈：更细更紧凑的金属环 ===== */
   .cal-rings {
     position: absolute;
-    left: 6%;
-    right: 6%;
-    /* 落在背板下沿的接缝处 */
-    top: 56.5%;
-    z-index: 3;               /* 必须高于底座，否则会被盖住 */
-    height: 22px;
+    left: 50%;
+    top: 64.5%;
+    width: 62%;
+    margin-left: -31%;
+    z-index: 4;
+    height: 12px;
     display: flex;
     align-items: center;
-    justify-content: space-around;
-    padding: 0 7%;
+    justify-content: space-between;
     pointer-events: none;
   }
 
   .cal-rings i {
     display: block;
-    width: 17px;
-    height: 17px;
+    width: 11px;
+    height: 11px;
     border-radius: 50%;
-    /* 线圈：外圈金属渐变 + 中间挖空 */
-    border: 3px solid transparent;
+    /* 细金属环：2px 环口 + conic 反射 */
+    border: 2px solid transparent;
     background:
-      linear-gradient(#f2ede2, #f2ede2) padding-box,
-      conic-gradient(from 210deg,
-        #b9b9bd 0deg, #f2f2f4 70deg, #8e8e93 150deg,
-        #d9d9dd 230deg, #9a9aa0 300deg, #b9b9bd 360deg) border-box;
+      linear-gradient(#f4efe4, #f4efe4) padding-box,
+      conic-gradient(from 200deg,
+        #a9a9ae 0deg, #f0f0f3 65deg, #86868c 145deg,
+        #d5d5da 215deg, #8f8f95 290deg, #a9a9ae 360deg) border-box;
     box-shadow:
-      0 2px 3px rgba(70, 55, 38, 0.35),
-      inset 0 -1px 1px rgba(90, 75, 55, 0.35);
+      0 1px 2px rgba(70, 55, 38, 0.38),
+      inset 0 -1px 1px rgba(90, 75, 55, 0.3);
   }
 
-  /* ===== 三角支撑 + 底座 ===== */
-  /* 底板：硬纸板，前低后高，向下投出接触阴影 */
-  .cal-base {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 22%;
-    z-index: 3;
-    border-radius: 3px 3px 5px 5px;
-    /* 纸板：正面亮、底部暗，做出厚度 */
-    background:
-      linear-gradient(180deg,
-        #e8ddc6 0%,
-        #ded0b4 38%,
-        #c9b795 74%,
-        #b9a583 100%);
-    /* 顶边一条亮线 = 纸板切边 */
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.75),
-      inset 0 -3px 6px rgba(120, 96, 62, 0.3),
-      /* 落到桌面的接触阴影 */
-      0 16px 22px -6px rgba(70, 50, 30, 0.42),
-      0 4px 8px -2px rgba(70, 50, 30, 0.22);
-  }
-
-  /* 三角支撑：立在底板上、藏在背板后面的三角结构 */
+  /* ===== 三角支撑：窄，只从背板两侧露出一点 ===== */
   .cal-stand {
     position: absolute;
     left: 50%;
-    /* 立在底座上、一路顶到背板下沿；底边藏进底座避免露出接缝 */
-    bottom: 16%;
-    width: 52%;
-    height: 42%;
-    margin-left: -26%;
-    z-index: 1;                 /* 低于背板（2），高于底座内部 */
-    /* 三角形：顶点朝上 */
+    /* 底边插进底座内部、顶端抵住背板下沿，中间不留缝隙 */
+    bottom: 5%;
+    width: 26%;
+    height: 30%;
+    margin-left: -13%;
+    z-index: 1;
     clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
     background:
       linear-gradient(180deg,
-        rgba(214, 200, 174, 0.95) 0%,
-        rgba(198, 180, 148, 1) 55%,
-        rgba(176, 156, 122, 1) 100%);
-    filter: drop-shadow(0 5px 7px rgba(90, 70, 45, 0.32));
+        rgba(208, 193, 166, 0.96) 0%,
+        rgba(192, 174, 142, 1) 60%,
+        rgba(172, 152, 118, 1) 100%);
+    filter: drop-shadow(0 3px 5px rgba(90, 70, 45, 0.3));
   }
 
-  /* 三角支撑的两条斜边高光，让「纸板折出来的架子」更立体 */
   .cal-stand::after {
     content: '';
     position: absolute;
     inset: 0;
     clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
     background:
-      linear-gradient(64deg,
-        rgba(255, 255, 255, 0.42) 0%,
-        rgba(255, 255, 255, 0) 18%),
-      linear-gradient(-64deg,
-        rgba(120, 96, 62, 0.18) 0%,
-        rgba(120, 96, 62, 0) 20%);
+      linear-gradient(66deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 20%),
+      linear-gradient(-66deg, rgba(120, 96, 62, 0.16) 0%, rgba(120, 96, 62, 0) 22%);
   }
 
-  /* 底板正面的一道压痕，像折叠的纸板 */
+  /* ===== 底座：窄而扁的一条硬纸板 ===== */
+  .cal-base {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    /* 比背板更窄、更扁：真实的台历底座都是收进去的一条薄板 */
+    width: 66%;
+    height: 10%;
+    margin-left: -33%;
+    z-index: 3;
+    border-radius: 2px 2px 3px 3px;
+    background:
+      linear-gradient(180deg,
+        #e9dfc9 0%,
+        #ddcfb3 42%,
+        #cbb997 78%,
+        #bda986 100%);
+    /* 底座是薄板：顶面亮、前沿暗，接触阴影紧贴桌面 */
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      inset 0 -2px 3px rgba(120, 96, 62, 0.32);
+  }
+
+  /* 底座前沿的阴影，让它压在桌面上 */
+  .cal-base::before {
+    content: '';
+    position: absolute;
+    left: -6%;
+    right: -6%;
+    bottom: -6px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 40%,
+      rgba(62, 44, 26, 0.42) 0%,
+      rgba(62, 44, 26, 0.18) 48%,
+      rgba(62, 44, 26, 0.04) 72%,
+      transparent 86%);
+    filter: blur(2px);
+    z-index: -1;
+  }
+
+  /* 底座前沿的一道细高光 */
   .cal-base::after {
     content: '';
     position: absolute;
-    left: 8%;
-    right: 8%;
-    bottom: 22%;
+    left: 4%;
+    right: 4%;
+    top: 0;
     height: 1px;
     background: linear-gradient(90deg,
-      transparent, rgba(150, 124, 86, 0.45) 22%, rgba(150, 124, 86, 0.45) 78%, transparent);
-  }
-
-  /* 台历上贴的小便条 */
-  .closed-book-hint {
-    position: absolute;
-    left: 50%;
-    bottom: -42px;
-    transform: translateX(-50%);
-    padding: 5px 12px;
-    border-radius: 2px;
-    background: #fdf6e3;
-    color: #7a6350;
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-    box-shadow: 2px 3px 6px rgba(90, 62, 40, 0.22);
-    rotate: -1.5deg;
+      transparent, rgba(255, 255, 255, 0.85) 20%, rgba(255, 255, 255, 0.85) 80%, transparent);
   }
 
   /* 舞台外壳：给右上角折角按钮提供定位参照 */
@@ -1581,12 +1525,12 @@
   .phone-widget {
     position: fixed;
     right: clamp(20px, 3.6vw, 54px);
-    /* 与花瓶同一水平线，落在木桌区域内 */
-    bottom: clamp(30px, 5.5vh, 62px);
+    /* 与花瓶同一条纵深线 */
+    bottom: clamp(72px, 14.5vh, 165px);
     z-index: 40;
     display: block;
-    width: 48px;
-    height: 86px;
+    width: 42px;
+    height: 76px;
     padding: 0;
     margin: 0;
     border: 0;
@@ -1609,9 +1553,9 @@
     position: absolute;
     left: 50%;
     bottom: -7px;
-    width: 44px;
-    height: 12px;
-    margin-left: -22px;
+    width: 38px;
+    height: 11px;
+    margin-left: -19px;
     border-radius: 50%;
     background: radial-gradient(ellipse at 50% 42%,
       rgba(46, 32, 20, 0.55) 0%,
@@ -1646,11 +1590,11 @@
   .phone-body {
     position: relative;
     display: block;
-    width: 48px;
-    height: 80px;
-    padding: 5px;
+    width: 42px;
+    height: 70px;
+    padding: 4px;
     /* 上圆角小、下圆角大 → 真实手机的握持轮廓 */
-    border-radius: 13px 13px 16px 16px;
+    border-radius: 11px 11px 14px 14px;
     /* 深黑机身，靠内侧细高光做出金属边缘 */
     background:
       linear-gradient(165deg,
@@ -1684,7 +1628,7 @@
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: 9px 9px 12px 12px;
+    border-radius: 8px 8px 11px 11px;
     /* 息屏：几乎全黑，只留一点反光 */
     background:
       linear-gradient(168deg,
@@ -2926,16 +2870,11 @@
       transform: translateX(-50%) scale(1);
     }
 
-    .closed-book-hint {
-      bottom: -34px;
-      font-size: 10px;
-      padding: 4px 10px;
-    }
 
-    /* 花瓶在窄屏缩小，落在木桌上 */
+    /* 花瓶在窄屏缩小，抬到木桌纵深位置 */
     .vase-entry {
       left: 2px;
-      bottom: 12px;
+      bottom: clamp(56px, 9vh, 90px);
       width: 76px;
       height: 104px;
       transform: scale(0.56);
@@ -2949,12 +2888,12 @@
       margin-left: -33px;
     }
 
-    /* 手机在窄屏同步缩小并保持在桌上 */
+    /* 手机在窄屏同步缩小并抬到同一纵深 */
     .phone-widget {
       right: 10px;
-      bottom: 16px;
-      width: 38px;
-      height: 68px;
+      bottom: clamp(62px, 10vh, 96px);
+      width: 36px;
+      height: 64px;
     }
 
     .phone-widget::after {
@@ -3284,12 +3223,6 @@
       <i></i><i></i><i></i><i></i><i></i><i></i>
     </span>
     <span class="cal-base" aria-hidden="true"></span>
-    <span class="closed-book-hint" aria-hidden="true">点我翻开</span>
-  </button>
-
-  <!-- 合上日记后出现的「重新打开」按钮 -->
-  <button type="button" class="reopen-journal" id="reopenJournal" hidden>
-    <span aria-hidden="true">☰</span> 重新打开日记
   </button>
 
   <!-- 便签编辑面板：页面内浮层，不用 alert -->
@@ -3417,7 +3350,6 @@
   // 桌面照片墙 / 合上日记 / 花瓶
   const wallLayerEl = document.getElementById('wallLayer');
   const closeJournalBtn = document.getElementById('closeJournal');
-  const reopenJournalBtn = document.getElementById('reopenJournal');
   const vaseEntryEl = document.getElementById('vaseEntry');
   const closedBookEl = document.getElementById('closedBook');
 
@@ -5177,9 +5109,9 @@
     el.setAttribute('aria-label',
       (FLOWER_LABEL[item.flower] || '照片') + ' · 第 ' + item.day + ' 天，点击查看当天日记');
 
-    // 只保留微小随机倾斜 -5°~5°（时间线要求：不遮挡，所以不做横向偏移）
+    // 随机倾斜 -10°~10°，让时间线看起来更自然（仍不做横向偏移以免遮挡）
     if (!el.dataset.shuffled) {
-      const rot = (Math.random() * 10 - 5).toFixed(1);
+      const rot = (Math.random() * 20 - 10).toFixed(1);
       const dy = (Math.random() * 14 - 2).toFixed(1);
       const sc = (0.96 + Math.random() * 0.08).toFixed(3);
       el.dataset.rot = rot;
@@ -5244,13 +5176,12 @@
     }
     syncWallCurrent();
 
-    // 合上状态下，顺手提示当前是哪一天（照片高亮已表达，这里更新计数器文案）
-    if (document.body.classList.contains('journal-closed')) {
-      const hint = '已选第 ' + d + ' 天，点「重新打开日记」查看';
-      if (reopenJournalBtn) {
-        reopenJournalBtn.setAttribute('aria-label', hint);
-        reopenJournalBtn.title = hint;
-      }
+    // 合上状态下，把「点台历翻开可看到第 N 天」写进台历的无障碍标签
+    if (document.body.classList.contains('journal-closed') && closedBookEl) {
+      closedBookEl.setAttribute(
+        'aria-label',
+        '已选第 ' + d + ' 天，点击台历翻开查看'
+      );
     }
   }
 
@@ -5262,10 +5193,8 @@
     document.body.classList.add('journal-closed');
     viewCalendarEl.classList.add('is-closed');
 
-    // 桌面上留一本合上的书
+    // 桌面上留一台合上的立式台历
     if (closedBookEl) closedBookEl.hidden = false;
-
-    if (reopenJournalBtn) reopenJournalBtn.hidden = false;
 
     // 焦点交给那本书（比底部按钮更符合「点击实体物件」的心智）
     window.setTimeout(function () {
@@ -5278,17 +5207,12 @@
     document.body.classList.remove('journal-closed');
     viewCalendarEl.classList.remove('is-closed');
 
-    if (reopenJournalBtn) reopenJournalBtn.hidden = true;
     if (closedBookEl) closedBookEl.hidden = true;
     if (closeJournalBtn) closeJournalBtn.focus({ preventScroll: true });
   }
 
   if (closeJournalBtn) {
     closeJournalBtn.addEventListener('click', closeJournal);
-  }
-
-  if (reopenJournalBtn) {
-    reopenJournalBtn.addEventListener('click', openJournal);
   }
 
   // 点击桌上那本合上的书 → 翻开
@@ -5353,7 +5277,6 @@
     document.body.classList.add('journal-closed');
     // no-anim：首屏直接是收起态，不播放过渡动画
     viewCalendarEl.classList.add('is-closed', 'no-anim');
-    if (reopenJournalBtn) reopenJournalBtn.hidden = false;
     if (closedBookEl) closedBookEl.hidden = false;
     renderWall();
     // 渲染完成后解除 no-anim，后续恢复正常的开合过渡
