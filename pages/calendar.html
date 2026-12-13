@@ -1889,6 +1889,36 @@
     justify-content: flex-end;
   }
 
+  /* 气泡 + 上方说话人名字的包裹层 */
+  .chat-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 68%;
+    min-width: 0;
+  }
+
+  .chat-row.is-mine .chat-wrap {
+    align-items: flex-end;
+  }
+
+  .chat-name {
+    padding-left: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: #8a95a5;
+  }
+
+  /* 两个说话人用不同头像底色区分 */
+  .chat-avatar[data-who="yin"] {
+    background: linear-gradient(160deg, #f0a8c0 0%, #d97ba0 100%);
+  }
+
+  .chat-avatar[data-who="king"] {
+    background: linear-gradient(160deg, #a8c0f0 0%, #7b9ad9 100%);
+  }
+
   /* 头像 */
   .chat-avatar {
     flex: none;
@@ -1910,7 +1940,7 @@
   }
 
   .chat-bubble {
-    max-width: 68%;
+    max-width: 100%;
     padding: 9px 13px;
     border-radius: 14px;
     font-size: 14px;
@@ -2629,6 +2659,13 @@
     color: #333333;
   }
 
+  .comment-empty {
+    margin: 4px 0 8px;
+    font-size: 11.5px;
+    color: #9aa3ae;
+    font-style: italic;
+  }
+
   .comment-form-hint {
     margin: 8px 0 0;
     font-size: 10.5px;
@@ -3179,22 +3216,10 @@
 
             <p class="status" id="statusBlog" role="status" aria-live="polite"></p>
 
-            <!-- 正文下方的复古占位区，把页面拉长 -->
+            <!-- 正文下方的评论模块：内容按天从 data/comments-yy.json 载入 -->
             <div class="blog-module blog-after">
-              <h3 class="blog-module-title">原文评论 (3)</h3>
-              <div class="blog-module-body">
-                <div class="blog-comment">
-                  <p class="comment-head"><strong>路过的猫</strong> 发表于 2008-08-09 20:11</p>
-                  <p class="comment-body">写得真好，收藏了。有空来我博客坐坐～</p>
-                </div>
-                <div class="blog-comment">
-                  <p class="comment-head"><strong>Yuki_2008</strong> 发表于 2008-08-10 09:20</p>
-                  <p class="comment-body">这个配色让我想起了当年用的 MSN Space。</p>
-                </div>
-                <div class="blog-comment">
-                  <p class="comment-head"><strong>匿名</strong> 发表于 2008-08-11 16:25</p>
-                  <p class="comment-body">路过，顶一个。</p>
-                </div>
+              <h3 class="blog-module-title" id="blogCommentTitle">原文评论 (0)</h3>
+              <div class="blog-module-body" id="blogCommentList">
                 <p class="comment-form-hint">[ 评论功能需要登录，请先注册 ]</p>
               </div>
             </div>
@@ -3388,6 +3413,8 @@
 
   // 桌面照片墙 / 合上日记 / 花瓶
   const wallLayerEl = document.getElementById('wallLayer');
+  const blogCommentTitleEl = document.getElementById('blogCommentTitle');
+  const blogCommentListEl = document.getElementById('blogCommentList');
   const closeJournalBtn = document.getElementById('closeJournal');
   const vaseEntryEl = document.getElementById('vaseEntry');
   const closedBookEl = document.getElementById('closedBook');
@@ -4231,40 +4258,110 @@
    *  输入的消息只追加到 DOM，不做持久化，也不接后端。
    * ===================================================================== */
   const CHAT = {
-    // 预置聊天记录：who = 'them' 左侧白气泡，'me' 右侧蓝气泡
+    // 兜底聊天记录（数据未载入时使用）
     seed: [
       { who: 'them', text: '今天过得怎么样？' },
       { who: 'me', text: '还算不错' }
     ],
     title: '笔友',
+    // 两个说话人在聊天气泡里的显示名与头像字
+    names: {
+      yin: { name: '尹师傅', avatar: '尹' },
+      king: { name: '国王', avatar: '王' }
+    },
     // 空间切换时的系统提示
     system: {
       toBlog: '你已进入博客空间',
       toCalendar: '你回到了书桌前'
-    }
+    },
+    // 按天索引的聊天记录，由 data/chat-hy.json 载入
+    byDay: null,
+    // 评论数据，由 data/comments-yy.json 载入
+    commentsByDay: null
   };
+
+  // 数据文件路径（相对 pages/）
+  const CHAT_DATA_URL = '../data/chat-hy.json';
+  const COMMENT_DATA_URL = '../data/comments-yy.json';
+
+  // 异步载入两份数据；失败时静默降级为预置内容
+  function loadConversationData() {
+    const load = function (url) {
+      if (typeof window.fetch !== 'function') return Promise.resolve(null);
+      return fetch(url, { cache: 'no-cache' })
+        .then(function (res) {
+          if (!res.ok) return null;
+          return res.json();
+        })
+        .catch(function () { return null; });
+    };
+
+    return Promise.all([load(CHAT_DATA_URL), load(COMMENT_DATA_URL)])
+      .then(function (results) {
+        if (results[0] && typeof results[0] === 'object') {
+          CHAT.byDay = results[0];
+        }
+        if (results[1] && typeof results[1] === 'object') {
+          CHAT.commentsByDay = results[1];
+        }
+        // 数据到位后，若聊天面板已打开则刷新
+        if (chatOpen) renderChatDay(currentDay);
+        // 博客评论也刷新一次
+        renderBlogComments(currentDay);
+      });
+  }
+
+  // 取某天的聊天消息；没有数据时退回 seed
+  function chatMessagesOf(day) {
+    if (CHAT.byDay) {
+      const list = CHAT.byDay[String(day)];
+      if (Array.isArray(list) && list.length) return list;
+      // 该天没有记录 → 显示一条占位系统提示
+      return [];
+    }
+    return CHAT.seed;
+  }
 
   let chatOpen = false;
 
+  // who: 'me' 自己（右侧蓝气泡）/ 'yin' 尹师傅（左侧）/ 'king' 国王（左侧）
   function makeBubble(item) {
+    const isMine = item.who === 'me';
+    const meta = isMine
+      ? { name: '我', avatar: '我' }
+      : (CHAT.names[item.who] || CHAT.names.yin);
+
     const row = document.createElement('div');
-    row.className = 'chat-row' + (item.who === 'me' ? ' is-mine' : '');
+    row.className = 'chat-row' + (isMine ? ' is-mine' : '');
 
     const avatar = document.createElement('span');
     avatar.className = 'chat-avatar';
-    avatar.textContent = item.who === 'me' ? '我' : '笔';
+    avatar.textContent = meta.avatar;
+    avatar.dataset.who = item.who || 'yin';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'chat-wrap';
+
+    // 对方消息在上方标出说话人名字（自己这边不用标）
+    if (!isMine) {
+      const name = document.createElement('span');
+      name.className = 'chat-name';
+      name.textContent = meta.name;
+      wrap.appendChild(name);
+    }
 
     const bubble = document.createElement('div');
     bubble.className = 'chat-bubble';
     // 用 textContent，绝不拼接 innerHTML，用户输入原样显示为文本
     bubble.textContent = item.text;
+    wrap.appendChild(bubble);
 
-    if (item.who === 'me') {
-      row.appendChild(bubble);
+    if (isMine) {
+      row.appendChild(wrap);
       row.appendChild(avatar);
     } else {
       row.appendChild(avatar);
-      row.appendChild(bubble);
+      row.appendChild(wrap);
     }
 
     return row;
@@ -4275,9 +4372,38 @@
     chatScroll.scrollTop = chatScroll.scrollHeight;
   }
 
-  function renderChatSeed() {
+  // 渲染某一天的聊天记录
+  function renderChatDay(day) {
     chatScroll.textContent = '';
-    CHAT.seed.forEach(appendMessage);
+    const msgs = chatMessagesOf(day);
+
+    if (!msgs.length) {
+      const el = document.createElement('p');
+      el.className = 'chat-system';
+      el.textContent = CHAT.byDay ? ('第 ' + day + ' 天没有留下聊天记录') : '暂无聊天记录';
+      chatScroll.appendChild(el);
+      return;
+    }
+
+    msgs.forEach(function (item) {
+      const who = item.who === 'king' ? 'king' : (item.who === 'me' ? 'me' : 'yin');
+      chatScroll.appendChild(makeBubble({ who: who, text: item.text }));
+    });
+
+    // 重渲染会清空整个列表，把最近的系统提示补回末尾
+    if (lastChatSystem) {
+      const el = document.createElement('p');
+      el.className = 'chat-system';
+      el.textContent = lastChatSystem;
+      chatScroll.appendChild(el);
+    }
+
+    chatScroll.scrollTop = chatScroll.scrollHeight;
+  }
+
+  // 兼容旧调用
+  function renderChatSeed() {
+    renderChatDay(currentDay);
   }
 
   // 追加一条系统消息（居中灰条，不是气泡）
@@ -4326,11 +4452,9 @@
     chatMask.classList.add('is-open');
     chatMask.setAttribute('aria-hidden', 'false');
 
-    if (!chatScroll.children.length) {
-      renderChatSeed();
-      // 补上切换空间时排队的系统提示
-      flushChatSystem();
-    }
+    // 每次都按「当前天」重新渲染，保证切天后再开手机看到的是当天的对话
+    renderChatDay(currentDay);
+    flushChatSystem();
 
     window.setTimeout(function () {
       chatInput.focus({ preventScroll: true });
@@ -4493,6 +4617,66 @@
       // 由天数推导一个稳定的伪随机阅读数
       viewsEl.textContent = String(128 + ((day * 37) % 420));
     }
+
+    // 评论也按天切换
+    renderBlogComments(day);
+  }
+
+  /* =====================================================================
+   *  博客「原文评论」：按天从 data/comments-yy.json 渲染
+   *  —— yin = 尹师傅，king = 国王
+   * ===================================================================== */
+  const COMMENT_NAMES = {
+    yin: '尹师傅',
+    king: '国王'
+  };
+
+  function renderBlogComments(day) {
+    if (!blogCommentListEl) return;
+
+    blogCommentListEl.textContent = '';
+
+    const data = CHAT.commentsByDay;
+    const list = data && Array.isArray(data[String(day)]) ? data[String(day)] : [];
+
+    if (blogCommentTitleEl) {
+      blogCommentTitleEl.textContent = '原文评论 (' + list.length + ')';
+    }
+
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'comment-empty';
+      empty.textContent = '这篇还没有评论。';
+      blogCommentListEl.appendChild(empty);
+    } else {
+      list.forEach(function (item, i) {
+        const box = document.createElement('div');
+        box.className = 'blog-comment';
+
+        const head = document.createElement('p');
+        head.className = 'comment-head';
+        const who = document.createElement('strong');
+        who.textContent = COMMENT_NAMES[item.who] || '匿名';
+        head.appendChild(who);
+        head.appendChild(document.createTextNode(
+          ' 发表于 2008-08-' + String(8 + ((day + i) % 22)).padStart(2, '0') +
+          ' ' + String(9 + (i % 12)).padStart(2, '0') + ':' + String((i * 17) % 60).padStart(2, '0')
+        ));
+
+        const body = document.createElement('p');
+        body.className = 'comment-body';
+        body.textContent = item.text;
+
+        box.appendChild(head);
+        box.appendChild(body);
+        blogCommentListEl.appendChild(box);
+      });
+    }
+
+    const hint = document.createElement('p');
+    hint.className = 'comment-form-hint';
+    hint.textContent = '[ 评论功能需要登录，请先注册 ]';
+    blogCommentListEl.appendChild(hint);
   }
 
   /* =====================================================================
@@ -5328,6 +5512,9 @@
 
   // 先渲染本地可见内容，再异步拉取远端数据
   loadRemoteDiary();
+
+  // 载入聊天记录与博客评论（失败时静默降级）
+  loadConversationData();
 })();
 </script>
 </body>
