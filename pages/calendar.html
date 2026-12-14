@@ -5438,6 +5438,45 @@
     return BOARD_SPOTS[index % BOARD_SPOTS.length];
   }
 
+  /* =====================================================================
+     少量照片（本轮占卜只生成 4–5 张）专用点位
+     —— 如果也用 28 点的网格，4 张照片只会挤在左上角、还很小。
+        这里给 2 行 × 多列的错落布局，照片能放大到"大尺寸拍立得"。
+     ===================================================================== */
+  // 注意：台历（合上时）立在画面下方正中，占住板子 x 42–58% / y 55–100% 一带，
+  // 所以底排点位都放在左右两侧，避免照片被台历挡住。
+  const BOARD_SPOTS_FEW = {
+    4: [
+      { x: 22, y: 26 }, { x: 72, y: 18 }, { x: 16, y: 80 }, { x: 84, y: 76 }
+    ],
+    5: [
+      { x: 13, y: 24 }, { x: 40, y: 14 }, { x: 70, y: 24 },
+      { x: 20, y: 82 }, { x: 84, y: 78 }
+    ]
+  };
+
+  // 中量（6–8 张）也用一组专门点位，两行铺开，底排同样避开中央
+  const BOARD_SPOTS_MID = [
+    { x: 11, y: 22 }, { x: 33, y: 14 }, { x: 55, y: 24 }, { x: 77, y: 15 },
+    { x: 7,  y: 82 }, { x: 25, y: 76 }, { x: 83, y: 82 }, { x: 94, y: 74 }
+  ];
+
+  // 按照片数量选点位集
+  function spotsFor(count) {
+    if (count <= 5 && BOARD_SPOTS_FEW[count]) return BOARD_SPOTS_FEW[count];
+    if (count <= 8) return BOARD_SPOTS_MID;
+    return BOARD_SPOTS;
+  }
+
+  // 少量照片时用的大尺寸点位（带占位，便于统一取用作 index）
+  function spotOf(index, count) {
+    if (count <= 5 && BOARD_SPOTS_FEW[count]) {
+      return BOARD_SPOTS_FEW[count][index % BOARD_SPOTS_FEW[count].length];
+    }
+    if (count <= 8) return BOARD_SPOTS_MID[index % BOARD_SPOTS_MID.length];
+    return BOARD_SPOTS[index % BOARD_SPOTS.length];
+  }
+
   /* ---------------------------------------------------------------------
    *  画红色棉线：把相邻照片的「针尖」连起来，带轻微弧度
    * ------------------------------------------------------------------- */
@@ -5513,8 +5552,12 @@
     const board = document.createElement('div');
     board.className = 'photo-board';
 
+    // 先记下这一批照片的总数：少量照片会用"大尺寸错落"点位
+    const total = wallData.length;
+    board.dataset.total = String(total);
+
     wallData.forEach(function (item, i) {
-      board.appendChild(makeWallPhoto(item, i));
+      board.appendChild(makeWallPhoto(item, i, total));
     });
 
     wallLayerEl.appendChild(board);
@@ -5534,15 +5577,28 @@
 
     const boardW = board.clientWidth;
     const boardH = board.clientHeight;
-    // 横向 7 列、纵向 4 行；照片宽高比约 1:1.28。
-    // 旋转 ±5° 后外接框会放大，先按格宽/格高给一个保守初值。
-    const cellW = boardW / 7.6;
-    const cellH = boardH / 4.4;
-    let w = Math.floor(Math.min(cellW / 1.14, cellH / 1.42 / 1.30));
-    w = Math.max(22, Math.min(94, w));
 
     const photos = Array.prototype.slice.call(board.querySelectorAll('.wall-photo'));
     if (!photos.length) return;
+
+    // 少量照片（4–5 张）要做"大尺寸拍立得"，不受网格尺寸约束
+    const total = Number(board.dataset.total) || photos.length;
+    let w;
+    if (total <= 5) {
+      // 两行、每行 2–3 张 → 单张可以占到板宽的三成
+      w = Math.round(boardW * 0.27);
+      w = Math.max(96, Math.min(240, w));
+    } else if (total <= 8) {
+      w = Math.round(boardW * 0.175);
+      w = Math.max(64, Math.min(150, w));
+    } else {
+      // 横向 7 列、纵向 4 行；照片宽高比约 1:1.28。
+      // 旋转 ±5° 后外接框会放大，先按格宽/格高给一个保守初值。
+      const cellW = boardW / 7.6;
+      const cellH = boardH / 4.4;
+      w = Math.floor(Math.min(cellW / 1.14, cellH / 1.42 / 1.30));
+      w = Math.max(22, Math.min(94, w));
+    }
 
     // 实测外接框：不同视口下板子宽高比差异很大，光靠推算不够，
     // 发现重叠就整体缩一档，最多缩 6 档。
@@ -5572,7 +5628,12 @@
   }
 
   // 造一张钉在线索板上的拍立得
-  function makeWallPhoto(item, index) {
+  function makeWallPhoto(item, index, total) {
+    // total 缺省时退化为"按板子现有照片数推算"
+    if (total === undefined) {
+      const b = wallLayerEl ? wallLayerEl.querySelector('.photo-board') : null;
+      total = b ? Math.max(1, b.dataset.total ? Number(b.dataset.total) : b.querySelectorAll('.wall-photo').length + 1) : 8;
+    }
     const el = document.createElement('a');
     el.className = 'wall-photo';
     el.href = '#';
@@ -5583,8 +5644,7 @@
 
     // 落点与随机倾斜只计算一次，之后重排也不会乱跳
     if (!el.dataset.shuffled) {
-      const spot = photoSpotFor(index);
-      // 在预设点附近做极小抖动（±1.2%），避免完全机械
+      const spot = spotOf(index, total);
       // 落点是严格格心，不加位移抖动；只保留微小倾斜制造手工感
       const jx = 0;
       const jy = 0;
