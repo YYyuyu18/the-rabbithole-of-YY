@@ -12,6 +12,8 @@
     --ink: #74495a;
     --ink-soft: #9a7382;
     --rose: #d98aa8;
+    /* 毛毡墙底色：随当前花朵主色平滑变化（JS 写到 :root） */
+    --felt: #e9e0cd;
     /* 花朵舞台尺寸：兼顾小屏与矮屏（比最初大一号） */
     --stage: clamp(230px, min(70vw, 44vh), 380px);
     --petal-w: calc(var(--stage) * 0.42);
@@ -32,7 +34,8 @@
     margin: 0;
     min-height: 100vh;
     min-height: 100dvh;
-    background: #fde8ef;
+    background: var(--felt);
+    transition: background-color 0.8s ease;
     color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
       "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
@@ -40,19 +43,73 @@
     overflow-x: hidden;
   }
 
-  /* ===== 背景：两层叠加，靠透明度交叉淡入实现渐变过渡 ===== */
-  .bg {
+  /* =====================================================================
+     毛毡墙：整页就是一块铺满屏幕的毛毡板，镜头正对着板面（没有桌面/上下层）
+     —— 底色由 --felt 控制，随花朵主色 0.8s 平滑过渡；
+        ::before 是细密的毛毡颗粒噪点（SVG feTurbulence），
+        ::after 是纤维纹理 + 柔和光照 + 四周轻微暗角。
+     ===================================================================== */
+  .felt-wall {
     position: fixed;
     inset: 0;
-    background-image: linear-gradient(160deg, #fde8ef 0%, #f8c8d8 100%);
-    opacity: 0;
-    transition: opacity 1s ease;
-    will-change: opacity;
+    z-index: 0;
+    overflow: hidden;
+    background-color: var(--felt);
+    transition: background-color 0.8s ease;
     pointer-events: none;
   }
 
-  .bg:first-child {
-    opacity: 1;
+  /* 毛毡颗粒：两层细密噪点（一层细、一层拉长的纤维），整体压暗一点 */
+  .felt-wall::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.012 0.9' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23g)'/%3E%3C/svg%3E");
+    background-size: 160px 160px, 300px 300px, 90px 90px;
+    background-repeat: repeat, repeat, repeat;
+    opacity: 0.32;
+    mix-blend-mode: multiply;
+  }
+
+  /* 纤维感 + 柔和打光 + 四周轻微暗角，避免纯色平面的塑料感 */
+  .felt-wall::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      /* 横向微微起伏的纤维（长短不一） */
+      repeating-linear-gradient(93deg,
+        rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 4px, rgba(0, 0, 0, 0.015) 4px 5px, transparent 5px 11px),
+      repeating-linear-gradient(176deg,
+        rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 8px),
+      /* 斜向细毛 */
+      repeating-linear-gradient(32deg,
+        rgba(90, 70, 50, 0.022) 0 1px, transparent 1px 9px),
+      /* 柔和打光：左上亮、右下暗 */
+      radial-gradient(130% 100% at 42% 30%,
+        rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 58%),
+      radial-gradient(120% 120% at 50% 50%,
+        transparent 48%, rgba(70, 45, 25, 0.18) 100%);
+    pointer-events: none;
+  }
+
+  /* 场景容器：拉远过渡时整体缩小淡出；平时不影响布局 */
+  .scene {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh;
+    transition:
+      transform 0.6s cubic-bezier(0.4, 0, 0.6, 1),
+      opacity 0.6s ease;
+    will-change: transform, opacity;
+  }
+
+  body.is-leaving .scene {
+    transform: scale(0.86);
+    opacity: 0;
   }
 
   /* ===== 掉落层：固定定位并裁剪，花瓣下落时不会撑高文档、不会出现滚动条 ===== */
@@ -368,6 +425,12 @@
   /* ===== 画廊态：照片汇聚到屏幕中央 ===== */
   .photo-stage.is-gallery {
     z-index: 6;                 /* 高于花朵与结果面板，方便仔细查看 */
+    /* 容器本身必须透传：否则整屏的 .photo-wall 会吞掉下方
+       「↓ 拉远看看」按钮和「再占一次」的点击；只有照片本身可点 */
+    pointer-events: none;
+  }
+
+  .photo-stage.is-gallery .photo {
     pointer-events: auto;
   }
 
@@ -520,31 +583,50 @@
     border-radius: 46%;
   }
 
-  /* ===== 字幕 ===== */
+  /* =====================================================================
+     字幕：画面中心偏上的“喜欢 / 讨厌”
+     —— 衬线体、深暖色、轻投影，入场带回弹，退场向上飘走。
+     ===================================================================== */
   .caption {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: clamp(44px, 10vh, 92px);
-    z-index: 3;
-    padding: 0 24px;
+    top: clamp(150px, 26vh, 300px);
+    z-index: 4;
+    padding: 0 20px;
     text-align: center;
-    font-size: clamp(15px, 3.8vw, 18px);
+    font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC",
+      "SimSun", Georgia, "Times New Roman", serif;
+    font-size: clamp(32px, 7.6vw, 52px);
     font-weight: 600;
-    letter-spacing: 0.03em;
-    line-height: 1.5;
-    color: #713f52;
-    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95),
-      0 2px 16px rgba(255, 255, 255, 0.85);
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    color: #4c2f22;
+    text-shadow:
+      0 2px 4px rgba(90, 60, 40, 0.28),
+      0 1px 0 rgba(255, 255, 255, 0.4);
     opacity: 0;
-    transform: translateY(14px);
-    transition: opacity 0.45s ease, transform 0.45s ease;
+    transform: scale(0.6) translateY(10px);
     pointer-events: none;
   }
 
   .caption.is-visible {
-    opacity: 1;
-    transform: translateY(0);
+    animation: wordIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  .caption.is-leaving {
+    animation: wordOut 0.3s ease forwards;
+  }
+
+  @keyframes wordIn {
+    0% { opacity: 0; transform: scale(0.6) translateY(10px); }
+    68% { opacity: 1; transform: scale(1.06) translateY(0); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  @keyframes wordOut {
+    0% { opacity: 1; transform: scale(1) translateY(0); }
+    100% { opacity: 0; transform: translateY(-16px) scale(0.95); }
   }
 
   /* ===== 结果 ===== */
@@ -602,6 +684,64 @@
 
   .result-note[hidden] {
     display: none;
+  }
+
+  /* 占卜结束后的「↓ 拉远看看」：明显的暖色大按钮，轻微上下浮动 */
+  .zoom-out {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 52px;
+    margin-top: 12px;
+    padding: 0 34px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #9a6650 0%, #7d4b38 100%);
+    color: #fff7ee;
+    font-family: inherit;
+    font-size: clamp(15px, 4vw, 17px);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    box-shadow:
+      0 14px 28px rgba(90, 55, 35, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  .zoom-out[hidden] {
+    display: none;
+  }
+
+  .zoom-out.is-visible {
+    animation:
+      arrowIn 0.45s ease forwards,
+      arrowFloat 1.8s ease-in-out 0.45s infinite;
+  }
+
+  .zoom-out:hover {
+    filter: brightness(1.06);
+  }
+
+  .zoom-out:active {
+    transform: scale(0.97);
+  }
+
+  .zoom-out:focus-visible {
+    outline: 2px solid #4c2f22;
+    outline-offset: 3px;
+  }
+
+  @keyframes arrowIn {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes arrowFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
   }
 
   .restart {
@@ -674,22 +814,38 @@
     }
 
     .caption {
-      bottom: 40px;
+      top: clamp(120px, 21vh, 190px);
+      font-size: clamp(30px, 9vw, 42px);
     }
   }
 
   /* ===== 减少动画：不做大幅位移，只淡出 ===== */
   @media (prefers-reduced-motion: reduce) {
-    .bg {
-      transition-duration: 0.2s;
-    }
-
     .caption {
       transform: none;
       transition-duration: 0.15s;
     }
 
     .caption.is-visible {
+      animation: none;
+      opacity: 1;
+      transform: none;
+    }
+
+    .caption.is-leaving {
+      animation: none;
+      opacity: 0;
+    }
+
+    .felt-wall,
+    body,
+    .scene {
+      transition-duration: 0.15s;
+    }
+
+    .zoom-out.is-visible {
+      animation: none;
+      opacity: 1;
       transform: none;
     }
 
@@ -711,11 +867,12 @@
 </style>
 </head>
 <body>
-  <!-- 背景层：两层交替淡入，实现渐变之间的平滑过渡 -->
-  <div class="bg" aria-hidden="true"></div>
-  <div class="bg" aria-hidden="true"></div>
+  <!-- 毛毡墙：整页就是一块铺满屏幕的毛毡板，镜头正对着板面 -->
+  <div class="felt-wall" aria-hidden="true"></div>
 
-  <!-- 照片墙：大张宝丽来钉在背板上 + 红色毛线 -->
+  <!-- 整页场景：结束时会整体缩小淡出，做“镜头拉远”的过渡 -->
+  <div class="scene" id="scene">
+  <!-- 照片墙：大张宝丽来钉在毛毡板上 + 红色毛线 -->
   <div class="photo-stage" id="photoStage" aria-live="polite">
     <div class="photo-wall" id="photoWall"></div>
   </div>
@@ -756,6 +913,8 @@
       <p class="result-text" id="resultText"></p>
       <p class="result-note" id="resultNote"></p>
       <button type="button" class="restart" id="restart">再占一次</button>
+      <!-- 占卜结束：不自动跳转，点这个箭头才“拉远”去看书桌 -->
+      <button type="button" class="zoom-out" id="zoomOut" hidden>↓ 拉远看看</button>
     </section>
 
     <noscript>
@@ -767,6 +926,7 @@
 
   <!-- 掉落的飘入这里，固定定位 + 裁剪，避免撑出滚动条 -->
   <div class="fall-layer" id="fallLayer" aria-hidden="true"></div>
+  </div>
 
 <script>
 (function () {
@@ -800,21 +960,8 @@
       dayMax: 30
     },
 
-    // 初始背景（开局和“再占一次”时使用）
-    initialBackground: 'linear-gradient(160deg, #FDE8EF 0%, #F8C8D8 100%)',
-
-    // 每掉落一片依次切换一组，共 6 组，按顺序往下走；用完则循环
-    backgrounds: [
-      'linear-gradient(160deg, #FFF1F7 0%, #EFD3E3 100%)',
-      'linear-gradient(160deg, #FFF2F9 0%, #E9D5F2 100%)',
-      'linear-gradient(160deg, #EDF3FF 0%, #DAD5F6 100%)',
-      'linear-gradient(160deg, #EAF8F1 0%, #CEE8DD 100%)',
-      'linear-gradient(160deg, #FFF5E8 0%, #F5DEC3 100%)',
-      'linear-gradient(160deg, #FDECF5 0%, #E7D1EE 100%)'
-    ],
-
-    // 全部掉完后切换到的背景（留空字符串则停在最后一张）
-    resultBackground: 'linear-gradient(160deg, #FFFAF6 0%, #F9E1EB 100%)',
+    // 毛毡墙兜底色（花朵没有配 felt 时使用）
+    feltFallback: '#e9e0cd',
 
     // 最终结果：占卜结束（最后一张照片生成后）显示这一条
     results: [
@@ -825,7 +972,7 @@
     timing: {
       fallMin: 1200,       // 掉落动画最短时长
       fallMax: 1800,       // 掉落动画最长时长
-      captionHold: 1500,   // 字幕停留时长（不含淡入淡出）
+      captionHold: 1200,   // 字幕停留时长（不含淡入淡出）
       resultDelay: 0.85    // 最后一片开始掉落后，多久出结果
     },
 
@@ -861,6 +1008,7 @@
     /* 雏菊：12 片，标准水滴形，纯白 + 淡黄花心 */
     daisy: {
       label: '雏菊',
+      felt: '#ece3cd',   // 毛毡墙底色：浅米黄，衬白花瓣
       viewBox: '0 0 100 132',
       // 标准水滴/椭圆：底部收尖、上部饱满圆润
       path: 'M50 128 C 36 112, 24 92, 24 68 ' +
@@ -887,6 +1035,7 @@
     /* 金盏花：16 片，内层 8 稍小 + 外层 8 稍大，橙黄 */
     marigold: {
       label: '金盏花',
+      felt: '#ecd4b2',   // 毛毡墙底色：暖杏
       viewBox: '0 0 100 132',
       // 平滑的花瓣，只在两侧留极轻的波浪
       path: 'M50 128 C 35 121, 24 106, 25 92 ' +
@@ -919,6 +1068,7 @@
     /* 鸢尾：6 片，3 上（大）+ 3 下（小），紫蓝色宽裙摆 */
     iris: {
       label: '鸢尾',
+      felt: '#ded5e6',   // 毛毡墙底色：灰紫
       viewBox: '0 0 100 140',
       // 宽大的下垂裙摆：基部窄、越往外越宽、末端圆润展开
       path: 'M50 136 ' +
@@ -948,6 +1098,7 @@
     /* 蓝玫瑰：15 片螺旋层叠，底层大、顶层小，深蓝 */
     blueRose: {
       label: '蓝玫瑰',
+      felt: '#cfdae4',   // 毛毡墙底色：灰蓝
       viewBox: '0 0 100 132',
       // 宽圆的瓣，顶端接近半圆，基部略收
       path: 'M50 126 C 28 118, 12 100, 12 74 ' +
@@ -988,9 +1139,10 @@
   const resultNoteEl = document.getElementById('resultNote');
   const restartBtn = document.getElementById('restart');
   const fallLayerEl = document.getElementById('fallLayer');
+  const zoomOutBtn = document.getElementById('zoomOut');
+  const sceneEl = document.getElementById('scene');
   // 照片悬挂系统容器（若 HTML 里没有则自动创建）
   const photoStageEl = document.getElementById('photoStage');
-  const bgLayers = Array.prototype.slice.call(document.querySelectorAll('.bg'));
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const urlParams = new URLSearchParams(window.location.search);
 
@@ -1000,7 +1152,7 @@
   let droppedCount = 0;
   let totalPetals = 0;      // 本轮花瓣总数：开局固定，不受掉落出 DOM 影响
   let captionTimer = 0;
-  let frontBg = 0;          // 当前位于上层的背景层下标
+  let captionLeaveTimer = 0;
   let lastResultIndex = -1; // 用于避免连续两轮抽到同一条结果
   let activeFlower = null;  // 本轮使用的花卉配置
   let photoEls = [];        // 已悬挂的照片元素（按掉落顺序）
@@ -1008,36 +1160,45 @@
   let roundFlowerKey = '';  // 本轮花种 key，用于写进 saved-photos-wall
   let roundFinished = false; // 本轮是否已结束（全部花瓣掉光）
   let roundState = null;    // 本轮计划：目标照片数 / 喜欢次数 / 天数池
+  let roundPetals = [];     // 本轮掉落的花瓣记录（落点 / 角度）
+  let leaving = false;      // 是否正在“拉远”离开
 
   // 存给日历页的数据 key
   const SAVED_WALL_KEY = 'saved-photos-wall';
+  const FALLEN_KEY = 'fallen-petals';
 
   const randomBetween = (min, max) => min + Math.random() * (max - min);
 
   /* =====================================================================
-   *  背景
+   *  毛毡墙
+   *  —— 整页是一块铺满屏幕的毛毡板；底色随当前花朵主色平滑过渡（0.8s）。
    * ===================================================================== */
-  function initBackground() {
-    bgLayers[0].style.backgroundImage = CONFIG.initialBackground;
-    bgLayers[0].style.opacity = '1';
-    bgLayers[1].style.opacity = '0';
-    frontBg = 0;
+  function paintFelt(color) {
+    if (!color) return;
+    document.documentElement.style.setProperty('--felt', color);
+    document.body.style.backgroundColor = color;
   }
 
-  function paintBackground(gradient) {
-    if (!gradient) return;
-
-    const back = (frontBg + 1) % bgLayers.length;
-    const incoming = bgLayers[back];
-    const outgoing = bgLayers[frontBg];
-
-    incoming.style.backgroundImage = gradient;
-    // 先让浏览器把新背景应用上，再改透明度，过渡才会真的播放
-    void incoming.offsetWidth;
-
-    incoming.style.opacity = '1';
-    outgoing.style.opacity = '0';
-    frontBg = back;
+  /* 本轮掉落的花瓣存到 localStorage，供日历页摆在桌面上 */
+  function saveFallenPetals() {
+    if (!roundFlowerKey || !roundPetals.length) return;
+    const f = FLOWERS[roundFlowerKey] || {};
+    const data = {
+      flower: roundFlowerKey,
+      label: f.label || '',
+      viewBox: f.viewBox || '0 0 100 132',
+      path: f.path || '',
+      fill: f.fill || [],
+      stroke: f.stroke || '',
+      strokeWidth: f.strokeWidth || 0.9,
+      total: totalPetals,
+      petals: roundPetals
+    };
+    try {
+      window.localStorage.setItem(FALLEN_KEY, JSON.stringify(data));
+    } catch (err) {
+      /* 隐私模式或空间不足：不影响占卜 */
+    }
   }
 
   /* =====================================================================
@@ -1238,6 +1399,8 @@
         btn.className = 'petal';
         btn.style.left = (50 + radius * Math.sin(rad)).toFixed(3) + '%';
         btn.style.top = (50 - radius * Math.cos(rad)).toFixed(3) + '%';
+        btn.dataset.angle = String(angle);
+        btn.dataset.layerScale = String(layerScale);
         petalIndex += 1;
         btn.setAttribute('aria-label', '第 ' + petalIndex + ' 片花瓣，点击占卜');
 
@@ -1268,6 +1431,10 @@
 
     // 建立本轮占卜计划（交替字幕 + 照片数量目标）
     roundState = makeRoundPlan(total);
+    roundPetals = [];
+
+    // 毛毡墙颜色随花朵主色平滑变化
+    paintFelt(flower.felt || CONFIG.feltFallback);
   }
 
   /* ---- 细花蕊：围绕花心的一小圈点 ---- */
@@ -1306,8 +1473,13 @@
 
     droppedCount += 1;
 
-    // 背景：按序列往后走一格（第 1 片用第 1 组…第 6 片用第 6 组），用完循环
-    paintBackground(CONFIG.backgrounds[(droppedCount - 1) % CONFIG.backgrounds.length]);
+    // 记录这片花瓣的落点（百分比，相对花瓣舞台），供日历页摆在桌面上
+    roundPetals.push({
+      x: parseFloat(btn.style.left) || 50,
+      y: parseFloat(btn.style.top) || 50,
+      angle: Number(btn.dataset.angle) || 0,
+      layerScale: Number(btn.dataset.layerScale) || 1
+    });
 
     // 用开局记下的总数判断最后一片，而不是当前 DOM 里的剩余数量
     const isLast = droppedCount >= totalPetals;
@@ -1842,24 +2014,41 @@
    *  字幕
    * ===================================================================== */
   function showCaption(text) {
-    captionEl.textContent = text;
-    captionEl.classList.remove('is-visible');
-    void captionEl.offsetWidth; // 强制重排，让淡入每次都能重新播放
-    captionEl.classList.add('is-visible');
-
     window.clearTimeout(captionTimer);
+    window.clearTimeout(captionLeaveTimer);
+
+    // 新词出现前先让旧词退场（向上飘走），避免两个词叠在一起
+    if (captionEl.classList.contains('is-visible') ||
+        captionEl.textContent) {
+      captionEl.classList.remove('is-visible');
+      captionEl.classList.add('is-leaving');
+      captionLeaveTimer = window.setTimeout(function () {
+        captionEl.classList.remove('is-leaving');
+        captionEl.textContent = text;
+        void captionEl.offsetWidth;
+        captionEl.classList.add('is-visible');
+      }, 200);
+    } else {
+      captionEl.textContent = text;
+      void captionEl.offsetWidth;
+      captionEl.classList.add('is-visible');
+    }
+
     captionTimer = window.setTimeout(function () {
       captionEl.classList.remove('is-visible');
-    }, CONFIG.timing.captionHold);
+      captionEl.classList.add('is-leaving');
+      captionLeaveTimer = window.setTimeout(function () {
+        captionEl.classList.remove('is-leaving');
+        captionEl.textContent = '';
+      }, 320);
+    }, CONFIG.timing.captionHold + 220);
   }
 
   function hideCaption() {
     window.clearTimeout(captionTimer);
-    captionEl.classList.remove('is-visible');
-    // 等淡出结束后再清空文字，避免残留上一轮的文案
-    window.setTimeout(function () {
-      if (!captionEl.classList.contains('is-visible')) captionEl.textContent = '';
-    }, 480);
+    window.clearTimeout(captionLeaveTimer);
+    captionEl.classList.remove('is-visible', 'is-leaving');
+    captionEl.textContent = '';
   }
 
   /* =====================================================================
@@ -1886,12 +2075,12 @@
     flowerEl.classList.add('is-done');
     if (hintEl) hintEl.hidden = true;
 
-    paintBackground(CONFIG.resultBackground);
-
     // 本轮结束：解锁照片（可点击跳转）并写入 localStorage
     roundFinished = true;
     unlockPhotos();
     saveWall();
+    // 记录本轮掉下的花瓣，供日历页摆在桌面上
+    saveFallenPetals();
 
     // 兜底：最后几片花瓣的照片可能还在挂载队列里，
     // 等它们落位后再补一次解锁与保存
@@ -1908,9 +2097,43 @@
       resultEl.classList.add('is-visible');
     });
 
+    // 结束时不自动跳转：淡入一个明显的“↓ 拉远看看”箭头，
+    // 用户点了才做拉远过渡并去日历页。
+    if (zoomOutBtn) {
+      zoomOutBtn.hidden = false;
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+          zoomOutBtn.classList.add('is-visible');
+        });
+      });
+    }
+
     window.setTimeout(function () {
-      restartBtn.focus({ preventScroll: true });
-    }, 160);
+      if (zoomOutBtn) zoomOutBtn.focus({ preventScroll: true });
+    }, 200);
+  }
+
+  /* =====================================================================
+   *  拉远离开：整体缩小淡出，像镜头往后拉；完成后去日历页
+   * ===================================================================== */
+  function zoomOutToDesk() {
+    if (leaving) return;
+    leaving = true;
+    if (zoomOutBtn) zoomOutBtn.disabled = true;
+
+    // 记录本轮掉下的花瓣（保证最新状态）
+    saveFallenPetals();
+
+    const reduce = reduceMotion.matches;
+    if (reduce) {
+      window.location.href = './calendar.html?from=petals';
+      return;
+    }
+
+    document.body.classList.add('is-leaving');
+    window.setTimeout(function () {
+      window.location.href = './calendar.html?from=petals';
+    }, 620);
   }
 
   /* =====================================================================
@@ -1921,11 +2144,20 @@
     roundFinished = false;
     roundState = null;   // buildFlower 里会重新建立本轮计划
 
-    // 新一轮开始：清掉上一轮存给日历的照片数据（覆盖，不是追加）
+    // 新一轮开始：清掉上一轮存给日历的照片与掉落花瓣（覆盖，不是追加）
     try {
       window.localStorage.removeItem(SAVED_WALL_KEY);
+      window.localStorage.removeItem(FALLEN_KEY);
     } catch (err) {
       /* 忽略 */
+    }
+    roundPetals = [];
+    leaving = false;
+    document.body.classList.remove('is-leaving');
+    if (zoomOutBtn) {
+      zoomOutBtn.hidden = true;
+      zoomOutBtn.classList.remove('is-visible');
+      zoomOutBtn.disabled = false;
     }
 
     // 清掉可能还在下落中的花瓣，避免新旧两轮混在一起
@@ -1942,7 +2174,6 @@
     if (hintEl) hintEl.hidden = false;
 
     buildFlower();
-    paintBackground(CONFIG.initialBackground);
 
     const firstPetal = petalsEl.querySelector('.petal');
     if (firstPetal) firstPetal.focus({ preventScroll: true });
@@ -1952,17 +2183,18 @@
    *  启动
    * ===================================================================== */
   /* 进入页面 = 开始新一轮：
-     —— 清掉上一轮存给日历的照片墙，避免用旧照片误以为是新结果。
+     —— 清掉上一轮存给日历的照片墙和掉落花瓣，避免用旧内容误以为是新结果。
         清掉后随机抽新花种（pickFlowerKey 里已含随机逻辑）。 */
   try {
     window.localStorage.removeItem(SAVED_WALL_KEY);
+    window.localStorage.removeItem(FALLEN_KEY);
   } catch (err) {
     /* 隐私模式忽略 */
   }
 
-  initBackground();
   buildFlower();
   restartBtn.addEventListener('click', resetRound);
+  if (zoomOutBtn) zoomOutBtn.addEventListener('click', zoomOutToDesk);
 
   // 照片墙与花朵的位置协调
   // —— 照片墙铺满视口上方，花朵落在下方前景，两者靠 CSS 的 --photo-band 分开

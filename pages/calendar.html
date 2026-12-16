@@ -441,6 +441,82 @@
     pointer-events: none;
   }
 
+  /* =====================================================================
+     桌面上刚掉落的花瓣（来自 petals 页写入的 fallen-petals）
+     —— 铺在木桌区域，pointer-events 全关，层级低于台历/花瓶/手机，
+        不参与任何交互，也不挡线索板上的照片。
+     ===================================================================== */
+  .fallen-petals {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+
+  .fallen-petals[hidden] {
+    display: none;
+  }
+
+  /* 博客视图下不显示桌面上的花瓣 */
+  body:has(.view-blog:not([hidden])) .fallen-petals {
+    display: none;
+  }
+
+  .fallen-petal {
+    position: absolute;
+    width: clamp(28px, 4.8vw, 46px);
+    height: auto;
+    /* 定位在落点中心 */
+    transform: translate(-50%, -50%)
+      rotate(var(--rot, 0deg))
+      scale(var(--sc, 1));
+    transform-origin: 50% 55%;
+    /* 轻微投影 + 接触阴影，看起来是平躺在木桌上 */
+    filter: drop-shadow(0 3px 3px rgba(70, 45, 30, 0.28))
+            drop-shadow(0 1px 1px rgba(70, 45, 30, 0.22));
+    pointer-events: none;
+  }
+
+  .fallen-petal svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* 窄屏：桌面只剩两条很窄的带子（各 20–30px），花瓣必须缩小才放得下 */
+  .fallen-petals.is-narrow .fallen-petal {
+    width: clamp(8px, 2.2vw, 10px);
+  }
+
+  /* 从占卜页进入时：镜头从毛毡特写拉远到书桌全景 */
+  html.is-desk-zoom {
+    overflow: hidden;
+  }
+
+  body.is-desk-zoom {
+    animation: deskZoomIn 0.62s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    transform-origin: 50% 62%;
+  }
+
+  @keyframes deskZoomIn {
+    0% {
+      transform: scale(1.08);
+      opacity: 0.15;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body.is-desk-zoom {
+      animation: none;
+    }
+  }
+
   /* ===== 线索板本体 ===== */
   .photo-board {
     position: absolute;
@@ -3191,6 +3267,9 @@
   <!-- 线索板：从花瓣占卜带入的拍立得，钉在墙上的软木板上 -->
   <div class="wall-layer" id="wallLayer" hidden aria-label="占卜照片墙"></div>
 
+  <!-- 桌面上刚掉落的花瓣（只读，来自 petals 页写入的 fallen-petals） -->
+  <div class="fallen-petals" id="fallenPetals" aria-hidden="true" hidden></div>
+
   <main class="wrap">
     <!-- ============ 日历视图 ============ -->
     <div class="view view-calendar" id="viewCalendar">
@@ -5369,6 +5448,7 @@
     blueRose: '蓝玫瑰'
   };
 
+  const FALLEN_KEY = 'fallen-petals';
   let wallData = [];
 
   function loadWallData() {
@@ -5409,6 +5489,202 @@
     });
 
     return result;
+  }
+
+  /* =====================================================================
+     桌面上刚掉落的花瓣
+     —— 读取 petals 页写入的 fallen-petals，在木桌区域散落渲染。
+        花瓣层 pointer-events: none，不挡台历/花瓶/手机。
+     ===================================================================== */
+  function loadFallenPetals() {
+    let raw = null;
+    try {
+      raw = window.localStorage.getItem(FALLEN_KEY);
+    } catch (err) {
+      return null;
+    }
+    if (!raw) return null;
+
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      return null;
+    }
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!parsed.flower || !parsed.path) return null;
+    if (!Array.isArray(parsed.petals) || !parsed.petals.length) return null;
+
+    return parsed;
+  }
+
+  /* 在桌面上量出能放花瓣的净空位
+     —— 卡片(.stage)、翻页条(.pager)、版权行(.status)、花瓶、手机、
+        合上的台历都会占位；剩下的桌面才是能放花瓣的地方。
+        不写死坐标，随视口和物件位置动态算。 */
+  function deskSpots(count, petalW, petalH, narrow) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rectOf = function (sel) {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      return { l: r.left, r: r.right, t: r.top, b: r.bottom };
+    };
+
+    const obstacles = [];
+    const closed = document.body.classList.contains('journal-closed');
+
+    // 日历卡片（合上时卡片已缩走，不占位）
+    if (!closed) {
+      ['.stage', '.pager', '.status'].forEach(function (sel) {
+        const r = rectOf(sel);
+        if (r) obstacles.push(r);
+      });
+    } else {
+      const st = rectOf('.stage');
+      if (st) obstacles.push(st);
+    }
+    // 顶部标题/天数条区域也算障碍（桌面上方不要放）
+    const topBar = rectOf('.top-bar');
+    const strip = rectOf('.day-strip');
+    [topBar, strip].forEach(function (r) { if (r) obstacles.push(r); });
+
+    ['vaseEntry', 'phoneWidget', 'closedBook'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) return;
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height) obstacles.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
+    });
+
+    // 只找木桌区域：墙/桌交界约在 62% 视口高，且不高于卡片下沿
+    const deskTop = Math.round(vh * 0.62);
+
+    const hw = petalW / 2 + 2;
+    const hh = petalH / 2 + 2;
+    const PAD = 4;
+
+    const hits = function (x, y) {
+      return obstacles.some(function (o) {
+        return !(x + hw <= o.l - PAD || x - hw >= o.r + PAD ||
+                 y + hh <= o.t - PAD || y - hh >= o.b + PAD);
+      });
+    };
+
+    const step = narrow ? 3 : 8;
+    const cand = [];
+    for (let y = Math.max(deskTop + hh, hh); y <= vh - hh - 2; y += step) {
+      for (let x = hw + 3; x <= vw - hw - 3; x += step) {
+        if (!hits(x, y)) cand.push({ x: x, y: y });
+      }
+    }
+
+    if (!cand.length) return [{ x: vw / 2, y: Math.min(vh - 12, deskTop + 24) }];
+
+    // 最远点采样：每次挑离已选点最远的候选 → 花瓣均匀散在整个桌面
+    const picked = [];
+    let first = cand[0];
+    let bestD = -1;
+    cand.forEach(function (c) {
+      const d = Math.abs(c.x - vw / 2) * 0.5 + (c.y - deskTop) * 0.2;
+      if (d > bestD) { bestD = d; first = c; }
+    });
+    picked.push(first);
+
+    while (picked.length < count) {
+      let far = null;
+      let fd = -1;
+      cand.forEach(function (c) {
+        let md = Infinity;
+        picked.forEach(function (p) {
+          const dx = c.x - p.x;
+          const dy = (c.y - p.y) * 1.2;
+          const d = dx * dx + dy * dy;
+          if (d < md) md = d;
+        });
+        if (md > fd) { fd = md; far = c; }
+      });
+      if (!far) break;
+      picked.push(far);
+    }
+
+    const out = [];
+    for (let i = 0; i < count; i += 1) out.push(picked[i % picked.length]);
+    return out;
+  }
+
+  function renderFallenPetals() {
+    const layer = document.getElementById('fallenPetals');
+    if (!layer) return;
+
+    layer.textContent = '';
+    const data = loadFallenPetals();
+
+    if (!data || !data.petals.length) {
+      layer.hidden = true;
+      return;
+    }
+
+    layer.hidden = false;
+
+    const flower = String(data.flower);
+    const fill = Array.isArray(data.fill) && data.fill.length
+      ? data.fill
+      : [{ offset: '0%', color: '#ffffff' }, { offset: '100%', color: '#f5bfd5' }];
+    const fillId = 'fallenFill-' + flower;
+    const stroke = data.stroke || '#d8c9a8';
+    const strokeWidth = Number(data.strokeWidth) || 0.9;
+    const viewBox = data.viewBox || '0 0 100 132';
+    const path = data.path;
+
+    // 只取前 N 个落点；花瓣多于落点时循环取用
+    const total = data.petals.length;
+    const narrow = window.innerWidth < 560;
+    layer.classList.toggle('is-narrow', narrow);
+
+    // 与 CSS 一致的尺寸（窄屏 10px；桌面 clamp(28px, 4.8vw, 46px)）
+    const petalW = narrow ? 10 : Math.max(28, Math.min(46, window.innerWidth * 0.048));
+    const vb = (viewBox || '0 0 100 132').trim().split(/\s+/).map(Number);
+    const ratio = (vb[3] && vb[2]) ? (vb[3] / vb[2]) : 1.32;
+    const petalH = petalW * ratio;
+    const spots = deskSpots(total, petalW, petalH, narrow);
+
+    // 生成填充渐变
+    const stops = fill.map(function (st) {
+      return '<stop offset="' + st.offset + '" stop-color="' + st.color + '" />';
+    }).join('');
+
+    let html = '';
+    for (let i = 0; i < total; i += 1) {
+      const petal = data.petals[i] || {};
+      const spot = spots[i % spots.length];
+
+      // 用花朵原本的落点做轻微偏移，让每片位置像真的从花上飘下来
+      // （窄屏空间紧张，不做偏移，严格落在净空带内）
+      const ox = narrow ? 0 : ((Number(petal.x) || 50) - 50) * 0.06;
+      const oy = narrow ? 0 : ((Number(petal.y) || 50) - 50) * 0.05;
+      // deskSpots 返回的是视口像素坐标
+      const px = spot.x;
+      const py = spot.y;
+      const posStyle = 'left:' + Math.round(px) + 'px;top:' + Math.round(py) + 'px;';
+
+      let rot = ((Number(petal.angle) || 0) + (i * 37) % 360) % 360;
+      // 窄屏带子只有 20px 高，倾角收窄到 ±18°，避免外接框变高
+      if (narrow) rot = ((rot % 36) - 18);
+      const sc = 0.86 + ((i * 13) % 5) * 0.07;
+
+      html +=
+        '<span class="fallen-petal" style="' + posStyle +
+        '--rot:' + rot + 'deg;--sc:' + sc.toFixed(2) + ';z-index:' + (i % 3) + '">' +
+        '<svg viewBox="' + viewBox + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+        '<defs><linearGradient id="' + fillId + '-' + i + '" x1="0.5" y1="0" x2="0.5" y2="1">' + stops + '</linearGradient></defs>' +
+        '<path d="' + path + '" fill="url(#' + fillId + '-' + i + ')" stroke="' + stroke + '" ' +
+        'stroke-width="' + strokeWidth + '" stroke-linejoin="round" />' +
+        '</svg></span>';
+    }
+
+    layer.innerHTML = html;
   }
 
   // 照片墙 = 横向时间线
@@ -5760,6 +6036,15 @@
     closedBookEl.addEventListener('click', openJournal);
   }
 
+  // 桌面物件位置/显隐变化、卡片翻开或合上后，花瓣要跟着重新找空位
+  const rerenderPetalsSoon = function () {
+    window.setTimeout(renderFallenPetals, 420);
+    window.setTimeout(renderFallenPetals, 900);
+  };
+  if (closedBookEl) closedBookEl.addEventListener('click', rerenderPetalsSoon);
+  const closeBtn = document.getElementById('closeJournal');
+  if (closeBtn) closeBtn.addEventListener('click', rerenderPetalsSoon);
+
   // Esc 也可以重新打开日记
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && document.body.classList.contains('journal-closed')) {
@@ -5770,9 +6055,42 @@
 
   // 窗口尺寸变化时重新排布背景照片
   window.addEventListener('resize', function () {
+    renderFallenPetals();
     if (!wallData.length) return;
     renderWall();
   });
+
+  // 窄屏下首屏的视口尺寸与布局要过一会儿才稳定（innerWidth/innerHeight、
+  // 卡片高度、翻页条位置都会跳一次），按 px 算好的花瓣会因此偏出净空带。
+  // 这里观察这几个容器的尺寸变化，一变就防抖重算一遍。
+  (function watchLayout() {
+    let timer = 0;
+    const reschedule = function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        renderFallenPetals();
+      }, 120);
+    };
+
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(reschedule);
+      ['.stage', '.pager', '.status', '.wrap'].forEach(function (sel) {
+        const el = document.querySelector(sel);
+        if (el) ro.observe(el);
+      });
+      ro.observe(document.body);
+    }
+
+    window.addEventListener('resize', reschedule);
+
+    // 兜底：前 2 秒内每 400ms 复核一次（有些布局变化不触发 ResizeObserver）
+    let n = 0;
+    const id = window.setInterval(function () {
+      n += 1;
+      renderFallenPetals();
+      if (n >= 5) window.clearInterval(id);
+    }, 400);
+  })();
 
   /* =====================================================================
    *  启动
@@ -5811,6 +6129,14 @@
   // 读取花瓣占卜留下的照片墙
   wallData = loadWallData();
 
+  // 从花瓣占卜页“拉远”过来：极轻微的整体入场动画（不影响翻页与编辑）
+  if (new URLSearchParams(window.location.search).get('from') === 'petals') {
+    document.body.classList.add('is-desk-zoom');
+    window.setTimeout(function () {
+      document.body.classList.remove('is-desk-zoom');
+    }, 900);
+  }
+
   if (wallData.length) {
     // 有照片墙 = 刚刚结束一轮占卜 → 日历默认合上，
     // 先只展示桌面、照片墙和底部「重新打开日记」
@@ -5826,6 +6152,10 @@
       });
     });
   }
+
+  // 读取并渲染桌面上刚掉落的花瓣
+  // —— 必须在「合上日记」状态生效之后再渲染，否则量到的是日记翻开时的布局
+  renderFallenPetals();
 
   // 先渲染本地可见内容，再异步拉取远端数据
   loadRemoteDiary();
