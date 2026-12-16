@@ -5561,8 +5561,11 @@
     // 只找木桌区域：墙/桌交界约在 62% 视口高，且不高于卡片下沿
     const deskTop = Math.round(vh * 0.62);
 
-    const hw = petalW / 2 + 2;
-    const hh = petalH / 2 + 2;
+    // 花瓣会随机旋转 0~360°，旋转后的外接框最大接近「对角线」大小，
+    // 所以按对角线半径做保守避让，保证任何角度都不会压到物件或出屏。
+    const half = Math.sqrt(petalW * petalW + petalH * petalH) / 2 + 2;
+    const hw = half;
+    const hh = half;
     const PAD = 4;
 
     const hits = function (x, y) {
