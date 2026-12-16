@@ -382,6 +382,20 @@
     box-shadow: inset 0 0 0 1px rgba(150, 130, 112, 0.22);
   }
 
+  /* 真实照片：裁切进固定画幅的白框内（横版 4:3 / 竖版 4:5） */
+  .photo-pic {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+
   /* 占位图中央的大号日号 */
   .photo-daynum {
     position: relative;
@@ -911,6 +925,75 @@
   /* =====================================================================
    *  配置区：日常修改只动这里
    * ===================================================================== */
+  /* 各花种对应的照片库：从 G:/use/web/<花> 文件夹整理压缩而来（assets/photos/） */
+  const PHOTO_LIBRARY = {
+    daisy: [
+      { id: 'd01', src: '../assets/photos/daisy/d01.jpg', o: 'landscape' },
+      { id: 'd02', src: '../assets/photos/daisy/d02.jpg', o: 'landscape' },
+      { id: 'd03', src: '../assets/photos/daisy/d03.jpg', o: 'portrait' },
+      { id: 'd04', src: '../assets/photos/daisy/d04.jpg', o: 'landscape' },
+      { id: 'd05', src: '../assets/photos/daisy/d05.jpg', o: 'landscape' },
+      { id: 'd06', src: '../assets/photos/daisy/d06.jpg', o: 'portrait' },
+      { id: 'd07', src: '../assets/photos/daisy/d07.jpg', o: 'landscape' },
+      { id: 'd08', src: '../assets/photos/daisy/d08.jpg', o: 'portrait' },
+      { id: 'd09', src: '../assets/photos/daisy/d09.jpg', o: 'portrait' },
+      { id: 'd10', src: '../assets/photos/daisy/d10.jpg', o: 'landscape' },
+      { id: 'd11', src: '../assets/photos/daisy/d11.jpg', o: 'portrait' },
+      { id: 'd12', src: '../assets/photos/daisy/d12.jpg', o: 'landscape' },
+      { id: 'd13', src: '../assets/photos/daisy/d13.jpg', o: 'portrait' },
+      { id: 'd14', src: '../assets/photos/daisy/d14.jpg', o: 'landscape' },
+      { id: 'd15', src: '../assets/photos/daisy/d15.jpg', o: 'landscape' },
+      { id: 'd16', src: '../assets/photos/daisy/d16.jpg', o: 'landscape' },
+      { id: 'd17', src: '../assets/photos/daisy/d17.jpg', o: 'portrait' },
+      { id: 'd18', src: '../assets/photos/daisy/d18.jpg', o: 'landscape' }
+    ],
+    phalaenopsis: [
+      { id: 'p01', src: '../assets/photos/phalaenopsis/p01.jpg', o: 'portrait' },
+      { id: 'p02', src: '../assets/photos/phalaenopsis/p02.jpg', o: 'landscape' },
+      { id: 'p03', src: '../assets/photos/phalaenopsis/p03.jpg', o: 'portrait' },
+      { id: 'p04', src: '../assets/photos/phalaenopsis/p04.jpg', o: 'portrait' },
+      { id: 'p05', src: '../assets/photos/phalaenopsis/p05.jpg', o: 'landscape' },
+      { id: 'p06', src: '../assets/photos/phalaenopsis/p06.jpg', o: 'portrait' },
+      { id: 'p07', src: '../assets/photos/phalaenopsis/p07.jpg', o: 'portrait' },
+      { id: 'p08', src: '../assets/photos/phalaenopsis/p08.jpg', o: 'portrait' },
+      { id: 'p09', src: '../assets/photos/phalaenopsis/p09.jpg', o: 'landscape' },
+      { id: 'p10', src: '../assets/photos/phalaenopsis/p10.jpg', o: 'landscape' }
+    ],
+    asianLily: [
+      { id: 'l01', src: '../assets/photos/asianLily/l01.jpg', o: 'square' },
+      { id: 'l02', src: '../assets/photos/asianLily/l02.jpg', o: 'landscape' },
+      { id: 'l03', src: '../assets/photos/asianLily/l03.jpg', o: 'portrait' },
+      { id: 'l04', src: '../assets/photos/asianLily/l04.jpg', o: 'landscape' },
+      { id: 'l05', src: '../assets/photos/asianLily/l05.jpg', o: 'landscape' },
+      { id: 'l06', src: '../assets/photos/asianLily/l06.jpg', o: 'landscape' },
+      { id: 'l07', src: '../assets/photos/asianLily/l07.jpg', o: 'landscape' },
+      { id: 'l08', src: '../assets/photos/asianLily/l08.jpg', o: 'landscape' },
+      { id: 'l09', src: '../assets/photos/asianLily/l09.jpg', o: 'landscape' }
+    ],
+    marigold: [
+      { id: 'm01', src: '../assets/photos/marigold/m01.jpg', o: 'portrait' },
+      { id: 'm02', src: '../assets/photos/marigold/m02.jpg', o: 'portrait' },
+      { id: 'm03', src: '../assets/photos/marigold/m03.jpg', o: 'portrait' },
+      { id: 'm04', src: '../assets/photos/marigold/m04.jpg', o: 'portrait' },
+      { id: 'm05', src: '../assets/photos/marigold/m05.jpg', o: 'portrait' },
+      { id: 'm06', src: '../assets/photos/marigold/m06.jpg', o: 'portrait' },
+      { id: 'm07', src: '../assets/photos/marigold/m07.jpg', o: 'portrait' },
+      { id: 'm08', src: '../assets/photos/marigold/m08.jpg', o: 'landscape' },
+      { id: 'm09', src: '../assets/photos/marigold/m09.jpg', o: 'landscape' },
+      { id: 'm10', src: '../assets/photos/marigold/m10.jpg', o: 'landscape' }
+    ],
+    iris: [
+      { id: 'i01', src: '../assets/photos/iris/i01.jpg', o: 'landscape' },
+      { id: 'i02', src: '../assets/photos/iris/i02.jpg', o: 'portrait' },
+      { id: 'i03', src: '../assets/photos/iris/i03.jpg', o: 'portrait' },
+      { id: 'i04', src: '../assets/photos/iris/i04.jpg', o: 'portrait' },
+      { id: 'i05', src: '../assets/photos/iris/i05.jpg', o: 'landscape' },
+      { id: 'i06', src: '../assets/photos/iris/i06.jpg', o: 'portrait' },
+      { id: 'i07', src: '../assets/photos/iris/i07.jpg', o: 'portrait' },
+      { id: 'i08', src: '../assets/photos/iris/i08.jpg', o: 'portrait' }
+    ]
+  };
+
   const CONFIG = {
     // 花瓣数量（4–8 最好看，代码按 360° / 数量 均匀排列）
     petalCount: 6,
@@ -926,11 +1009,9 @@
 
     // 照片生成策略
     photoStrategy: {
-      // 目标照片数范围（最终稳定落在这个区间）
-      min: 4,
-      max: 5,
-      // 花瓣数达到这个值时取上限，否则取下限
-      bigFlowerThreshold: 12,
+      // 每 3–4 片花瓣掉落必须出现一张照片（顺序随机，最后一片必出）
+      gapMin: 3,
+      gapMax: 4,
       // 照片对应天数的可选范围（随机抽取、不重复）
       dayMin: 1,
       dayMax: 30
@@ -1306,13 +1387,107 @@
 
   /* =====================================================================
    *  本轮占卜计划
-   *  —— 交替规则：第 1 片「喜欢」、第 2 片「讨厌」…最后一片强制「喜欢」。
-   *     只有「喜欢」才可能生成照片，最后一片必出。
-   *     目标照片数按花瓣数决定（多则 max，少则 min）。
+   *  —— 字幕：第 1 片「喜欢」、第 2 片「讨厌」…最后一片强制「喜欢」。
+   *  —— 照片节奏：每掉 3–4 片花瓣必出一张照片。
+   *     把总瓣数随机拆成若干个 3 / 4 的和，累加位置就是出照片的花瓣序号
+   *     （例如 12 片 → 3,6,9,12 或 4,8,12；7 片 → 3,7 或 4,7）。
+   *     最后一片必出照片；字幕与照片互不影响。
+   *  —— 照片从当前花种对应的文件夹（PHOTO_LIBRARY）随机抽取：
+   *     一轮之内不重复；同一花种连续多轮时用「照片袋」轮换，
+   *     整个文件夹都轮过一遍后再重新洗牌。
    * ===================================================================== */
-  function likeTotalFor(total) {
-    // 奇数瓣：喜欢就是 1,3,5…；偶数瓣：最后一片被强制改成喜欢
-    return total % 2 === 1 ? (total + 1) / 2 : total / 2 + 1;
+  function shuffleArray(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = arr[i];
+      arr[i] = arr[j];
+      arr[j] = t;
+    }
+    return arr;
+  }
+
+  // 把总瓣数随机拆成 3 与 4 的和，返回「第几片掉落后出照片」的序号（1 起，递增，末位 = total）
+  function planPhotoSteps(total) {
+    const can = new Array(total + 1).fill(false);
+    can[0] = true;
+    for (let n = 1; n <= total; n += 1) {
+      if (n >= 3 && can[n - 3]) can[n] = true;
+      if (n >= 4 && can[n - 4]) can[n] = true;
+    }
+
+    const positions = [];
+    if (!can[total]) {
+      // 兜底（瓣数太小、无法用 3/4 凑满时）：尽量每 3 片一张，最后一片必出
+      for (let i = 3; i < total; i += 3) positions.push(i);
+      if (!positions.length || positions[positions.length - 1] !== total) positions.push(total);
+      return positions;
+    }
+
+    let n = total;
+    while (n > 0) {
+      const opts = [];
+      if (n >= 3 && can[n - 3]) opts.push(3);
+      if (n >= 4 && can[n - 4]) opts.push(4);
+      const step = opts[Math.floor(Math.random() * opts.length)];
+      positions.unshift(n);   // 当前的 n 本身就是一个照片落点
+      n -= step;
+    }
+    return positions;
+  }
+
+  // 每个花种一个「照片袋」（存 localStorage）：洗好的照片 id 依次取出，保证不重复
+  const PHOTO_BAG_PREFIX = 'petals-photo-bag-v1:';
+
+  function loadPhotoBag(flowerKey) {
+    const lib = PHOTO_LIBRARY[flowerKey] || [];
+    try {
+      const raw = window.localStorage.getItem(PHOTO_BAG_PREFIX + flowerKey);
+      if (!raw) return null;
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return null;
+      // 只保留仍在库里的 id（文件夹以后增减图片也能兼容）
+      return arr.filter(function (id) {
+        return lib.some(function (p) { return p.id === id; });
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function savePhotoBag(flowerKey, bag) {
+    try {
+      window.localStorage.setItem(PHOTO_BAG_PREFIX + flowerKey, JSON.stringify(bag));
+    } catch (err) {
+      /* 隐私模式忽略：本轮内仍保证不重复 */
+    }
+  }
+
+  function drawPhotos(flowerKey, count) {
+    const lib = PHOTO_LIBRARY[flowerKey] || [];
+    if (!lib.length || count <= 0) return [];
+    let bag = loadPhotoBag(flowerKey);
+    if (!bag) bag = shuffleArray(lib.map(function (p) { return p.id; }));
+
+    const picked = [];
+    const pickedIds = {};
+    while (picked.length < count) {
+      if (!bag.length) {
+        // 整个文件夹都轮过一遍了 → 重新洗牌（排除本轮已经抽到的，保证同一轮不重复）
+        bag = shuffleArray(lib.map(function (p) { return p.id; }).filter(function (id) {
+          return !pickedIds[id];
+        }));
+        if (!bag.length) break;
+      }
+      const id = bag.pop();
+      if (pickedIds[id]) continue;
+      const item = lib.find(function (p) { return p.id === id; });
+      if (!item) continue;
+      pickedIds[id] = true;
+      picked.push(item);
+    }
+    savePhotoBag(flowerKey, bag);
+    return picked;
   }
 
   function shuffleDays() {
@@ -1321,52 +1496,17 @@
     const hi = Number(strat.dayMax) || 30;
     const pool = [];
     for (let d = lo; d <= hi; d += 1) pool.push(d);
-    for (let i = pool.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const t = pool[i];
-      pool[i] = pool[j];
-      pool[j] = t;
-    }
-    return pool;
+    return shuffleArray(pool);
   }
 
   function makeRoundPlan(total) {
-    const strat = CONFIG.photoStrategy || {};
-    const min = Number(strat.min) || 4;
-    const max = Number(strat.max) || 5;
-    const big = Number(strat.bigFlowerThreshold) || 12;
-    const target = total >= big ? max : min;
-
+    const positions = planPhotoSteps(total);
     return {
-      target: target,                 // 目标照片数
-      likeTotal: likeTotalFor(total), // 本轮「喜欢」总次数（含最后一片）
-      likeEventsDone: 0,              // 已处理的「喜欢」次数
-      photosGenerated: 0,             // 已生成的「喜欢」照片数
-      days: shuffleDays(),            // 随机不重复天数池
+      photoAt: positions,                                   // 第几片掉落时出照片
+      photos: drawPhotos(roundFlowerKey, positions.length), // 本轮抽好的照片（不重复）
+      days: shuffleDays(),                                  // 随机不重复天数池
       dayCursor: 0
     };
-  }
-
-  // 这一次「喜欢」是否要生成照片
-  // —— 把「剩余名额」和「剩余机会」动态做比：
-  //    机会比名额多 → 按 slotsLeft / chancesLeft 的概率抽
-  //    机会 ≤ 名额 → 必出（否则最后凑不够）
-  //    名额用完 → 不再出（把最后一张留给最后一片花瓣）
-  function shouldGeneratePhoto(isLastPetal) {
-    const st = roundState;
-    if (!st) return true;
-
-    // 最后一片：必须出最后一张
-    if (isLastPetal) return true;
-
-    // 不含最后一片（最后一片已单独预留 1 个名额）
-    const chancesLeft = st.likeTotal - 1 - st.likeEventsDone; // 含当前这一次
-    const slotsLeft = (st.target - 1) - st.photosGenerated;   // 还能再出的张数
-
-    if (slotsLeft <= 0) return false;
-    if (chancesLeft <= 0) return false;
-    if (slotsLeft >= chancesLeft) return true;   // 名额够 → 这次必出
-    return Math.random() < slotsLeft / chancesLeft;
   }
 
   // 取一个还没用过的随机天数
@@ -1528,19 +1668,15 @@
     const captions = CONFIG.captions || {};
     showCaption(isLike ? (captions.like || '喜欢') : (captions.dislike || '讨厌'));
 
-    // ===== 只有「喜欢」才可能生成照片 =====
-    let generatePhoto = false;
-    if (isLike) {
-      generatePhoto = shouldGeneratePhoto(isLast);
-      if (roundState) {
-        roundState.likeEventsDone += 1;
-        // 在「决定生成」的这一刻就先记一次，避免连点时照片还没挂上、
-        // photosGenerated 滞后导致多出照片
-        if (generatePhoto) roundState.photosGenerated += 1;
-      }
+    // ===== 照片节奏：每 3–4 片花瓣必出 1 张（与喜欢/讨厌字幕无关） =====
+    // 在「点击这一刻」就把这一张要用的照片取出来，
+    // 避免掉落定时器触发时又被后面的点击影响。
+    let shot = null;
+    if (roundState && roundState.photoAt.indexOf(droppedCount) !== -1) {
+      shot = roundState.photos.shift() || null;
     }
 
-    dropPetal(btn, isLast, generatePhoto);
+    dropPetal(btn, isLast, shot);
   }
 
   /* =====================================================================
@@ -1659,15 +1795,19 @@
     return { cx: cx, cy: cy };
   }
 
-  function buildPhotoEl(day) {
+  function buildPhotoEl(day, shot) {
     const a = document.createElement('a');
     a.className = 'photo is-locked';
-    // 固定画幅：横版 / 竖版随机（比例固定 4:3 或 4:5，不再用图片区 4:3 撑高）
-    const landscape = Math.random() < 0.5;
+    // 固定画幅：按这张照片自身的方向选横版 4:3 / 竖版 4:5（图片用 object-fit:cover 裁进白框）
+    const landscape = !shot || shot.o !== 'portrait';
     a.dataset.orientation = landscape ? 'landscape' : 'portrait';
     a.classList.add(landscape ? 'is-landscape' : 'is-portrait');
     // 锁定期间 href 先不写，点上去什么也不会发生
     a.dataset.day = String(day);
+    if (shot) {
+      a.dataset.photo = shot.src;
+      a.dataset.photoId = shot.id;
+    }
     a.setAttribute('aria-label', '第 ' + day + ' 天的照片（占卜结束后可点击）');
     a.setAttribute('aria-disabled', 'true');
     a.setAttribute('tabindex', '-1');
@@ -1687,7 +1827,9 @@
     a.innerHTML =
       '<span class="photo-pin" aria-hidden="true"></span>' +
       '<span class="photo-img" aria-hidden="true">' +
-        '<span class="photo-daynum">' + day + '</span>' +
+        (shot
+          ? '<img class="photo-pic" src="' + shot.src + '" alt="" loading="eager" decoding="async" draggable="false">'
+          : '<span class="photo-daynum">' + day + '</span>') +
       '</span>' +
       '<span class="photo-day">Day ' + day + '</span>';
 
@@ -1757,7 +1899,7 @@
   // 在墙上钉一张照片（掉落动画结束后调用）
   // —— 参数 day 是这一张对应的日历天数（从随机池里取出的，不重复）
   //    不再用「掉落顺序」当天数，所以内部用 photoEls 的槽位索引。
-  function hangPhoto(day) {
+  function hangPhoto(day, shot) {
     if (!photoStageEl) return;
     if (!day) return;
 
@@ -1768,7 +1910,7 @@
     if (exists) return;
 
     const slot = photoEls.length;          // 这个元素在 photoEls 里的槽位
-    const el = buildPhotoEl(day);
+    const el = buildPhotoEl(day, shot);
 
     const wall = photoStageEl.querySelector('.photo-wall');
     (wall || photoStageEl).appendChild(el);
@@ -1883,7 +2025,9 @@
       return {
         day: Number(el.dataset.day),
         flower: roundFlowerKey,
-        orientation: el.dataset.orientation || 'landscape'
+        orientation: el.dataset.orientation || 'landscape',
+        photo: el.dataset.photo || '',
+        photoId: el.dataset.photoId || ''
       };
     });
 
@@ -1945,7 +2089,9 @@
       }
       const wByW = Math.floor((availW - (c - 1) * gapX) / c);
       const wByH = Math.floor((availH - (rows - 1) * gapY) / sumRatio);
-      const w = Math.min(wByW, wByH, 210);
+      // 只有 2–3 张时允许放大一些，让画面更饱满
+      const cap = count <= 3 ? 280 : 210;
+      const w = Math.min(wByW, wByH, cap);
       // 同样大小时优先列数多的排法（横排更舒展，不会一列竖着堆到底）
       if (!best || w > best.w || (w === best.w && c > best.cols)) best = { cols: c, rows: rows, w: w };
     }
@@ -2003,7 +2149,7 @@
   /* =====================================================================
    *  掉落动画
    * ===================================================================== */
-  function dropPetal(btn, isLast, generatePhoto) {
+  function dropPetal(btn, isLast, shot) {
     const reduce = reduceMotion.matches;
     const rect = btn.getBoundingClientRect();
 
@@ -2064,14 +2210,13 @@
       if (btn.parentNode) btn.parentNode.removeChild(btn);
     };
 
-    // 掉落结束 → 视情况挂上照片（只有「喜欢」且抽中时才生成）
-    // 索引与天数都在「点击这一刻」固定下来，
-    // 否则定时器触发时可能已被后续点击改掉。
-    if (generatePhoto) {
+    // 掉落结束 → 把这一片对应的一张照片钉到墙上
+    // （照片与天数都在「点击这一刻」固定下来，否则定时器触发时可能已被后续点击改掉）
+    if (shot) {
       const day = takeDay();
       const photoDelay = reduce ? 120 : duration * 0.72;
       window.setTimeout(function () {
-        hangPhoto(day);
+        hangPhoto(day, shot);
       }, photoDelay);
     }
 

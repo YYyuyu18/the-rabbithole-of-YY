@@ -918,6 +918,20 @@
     box-shadow: inset 0 0 0 1px rgba(150, 130, 112, 0.22);
   }
 
+  /* 真实照片：裁切进固定画幅的白框内（横版 4:3 / 竖版 4:5） */
+  .wall-photo-pic {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+
   .wall-photo-num {
     font-size: 15px;
     font-weight: 700;
@@ -4962,6 +4976,8 @@
     daisy: '雏菊',
     marigold: '金盏花',
     iris: '鸢尾',
+    phalaenopsis: '蝴蝶兰',
+    asianLily: '亚洲百合',
     blueRose: '蓝玫瑰'
   };
 
@@ -4993,7 +5009,11 @@
       if (!Number.isInteger(day) || day < 1 || day > TOTAL) return;
       const flower = typeof item.flower === 'string' ? item.flower : '';
       const orientation = item.orientation === 'portrait' ? 'portrait' : 'landscape';
-      clean.push({ day: day, flower: flower, orientation: orientation });
+      // 照片路径只接受站内 assets/photos 下的相对地址（旧数据没有该字段 → 继续用占位图）
+      const photo = (typeof item.photo === 'string' && /^\.\.\/assets\/photos\/[A-Za-z]+\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(item.photo))
+        ? item.photo : '';
+      const photoId = typeof item.photoId === 'string' ? item.photoId : '';
+      clean.push({ day: day, flower: flower, orientation: orientation, photo: photo, photoId: photoId });
     });
 
     // 按天数去重 + 排序
@@ -5243,6 +5263,13 @@
   // 注意：台历（合上时）立在画面下方正中，占住板子 x 42–58% / y 55–100% 一带，
   // 所以底排点位都放在左右两侧，避免照片被台历挡住。
   const BOARD_SPOTS_FEW = {
+    // 6–7 片的小花按「每 3–4 片一张」只会出 2 张左右
+    2: [
+      { x: 30, y: 42 }, { x: 70, y: 36 }
+    ],
+    3: [
+      { x: 17, y: 40 }, { x: 50, y: 30 }, { x: 83, y: 40 }
+    ],
     4: [
       { x: 22, y: 26 }, { x: 72, y: 18 }, { x: 16, y: 80 }, { x: 84, y: 76 }
     ],
@@ -5522,11 +5549,15 @@
     const photos = Array.prototype.slice.call(board.querySelectorAll('.wall-photo'));
     if (!photos.length) return;
 
-    // 少量照片（4–5 张）要做"大尺寸拍立得"，不受网格尺寸约束
+    // 少量照片（2–5 张）要做"大尺寸拍立得"，不受网格尺寸约束
     const total = Number(board.dataset.total) || photos.length;
     let w;
-    if (total <= 5) {
-      // 两行、每行 2–3 张 → 单张可以占到板宽的三成
+    if (total <= 3) {
+      // 只有 2–3 张：再放大一点，单独占据板面
+      w = Math.round(boardW * 0.3);
+      w = Math.max(104, Math.min(280, w));
+    } else if (total <= 5) {
+      // 4–5 张：两行错落，单张可占板宽三成
       w = Math.round(boardW * 0.27);
       w = Math.max(96, Math.min(240, w));
     } else if (total <= 8) {
@@ -5612,7 +5643,9 @@
     el.innerHTML =
       '<span class="wall-photo-pin" aria-hidden="true"></span>' +
       '<span class="wall-photo-img" aria-hidden="true">' +
-        '<span class="wall-photo-num">' + item.day + '</span>' +
+        (item.photo
+          ? '<img class="wall-photo-pic" src="' + item.photo + '" alt="" loading="lazy" decoding="async" draggable="false">'
+          : '<span class="wall-photo-num">' + item.day + '</span>') +
       '</span>' +
       '<span class="wall-photo-day">Day ' + item.day + '</span>';
 
