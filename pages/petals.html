@@ -105,14 +105,15 @@
     position: relative;
     min-height: 100vh;
     min-height: 100dvh;
+    /* 拉远过渡放慢：1.5s 的镜头后撤 + 淡出，再进入日历页的书桌入场（1.6s） */
     transition:
-      transform 0.6s cubic-bezier(0.4, 0, 0.6, 1),
-      opacity 0.6s ease;
+      transform 1.5s cubic-bezier(0.4, 0, 0.6, 1),
+      opacity 1.5s ease;
     will-change: transform, opacity;
   }
 
   body.is-leaving .scene {
-    transform: scale(0.86);
+    transform: scale(0.78) translateY(2vh);
     opacity: 0;
   }
 
@@ -246,19 +247,24 @@
     filter: drop-shadow(0 1px 1px rgba(140, 40, 30, 0.35));
   }
 
-  /* 大张宝丽来 */
+  /* 大张拍立得：白边相纸，下沿留得比上/左右宽（经典宝丽来比例）
+     —— 两种固定画幅：横版 4:3 / 竖版 4:5（见 .is-landscape / .is-portrait） */
   .photo {
     position: absolute;
     /* 宽度由 clamp 控制；transform 缩放不改变布局尺寸 */
     width: clamp(180px, 20vw, 260px);
     flex: none;
-    padding: 10px 10px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px 8px 0;
     box-sizing: border-box;
     border: 0;
-    background: #fffdf8;
+    background: linear-gradient(180deg, #fffefa 0%, #fbf8ef 100%);
     box-shadow:
-      0 16px 32px rgba(70, 45, 30, 0.26),
-      0 3px 8px rgba(70, 45, 30, 0.18);
+      0 18px 34px rgba(60, 38, 22, 0.3),
+      0 4px 9px rgba(60, 38, 22, 0.2),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.85);
     /* 出场：从上方落下 + 淡入放大 */
     opacity: 0;
     transform: translate3d(0, -40px, 0) scale(0.82);
@@ -269,6 +275,15 @@
     text-decoration: none;
     color: inherit;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 固定画幅比例：横版 4:3，竖版 4:5 */
+  .photo.is-landscape {
+    aspect-ratio: 4 / 3;
+  }
+
+  .photo.is-portrait {
+    aspect-ratio: 4 / 5;
   }
 
   .photo.is-visible {
@@ -289,8 +304,9 @@
   .photo.is-locked:hover,
   .photo.is-locked:focus-visible {
     box-shadow:
-      0 16px 32px rgba(70, 45, 30, 0.26),
-      0 3px 8px rgba(70, 45, 30, 0.18);
+      0 18px 34px rgba(60, 38, 22, 0.3),
+      0 4px 9px rgba(60, 38, 22, 0.2),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.85);
     z-index: auto;
     transform: translate3d(0, 0, 0) rotate(var(--tilt, 0deg)) scale(1);
   }
@@ -304,8 +320,8 @@
     outline: 2px solid rgba(255, 226, 150, 0.85);
     outline-offset: -2px;
     box-shadow:
-      0 16px 32px rgba(70, 45, 30, 0.26),
-      0 3px 8px rgba(70, 45, 30, 0.18),
+      0 18px 34px rgba(60, 38, 22, 0.3),
+      0 4px 9px rgba(60, 38, 22, 0.2),
       0 0 0 1px rgba(255, 240, 200, 0.9),
       0 0 18px rgba(255, 214, 120, 0.55);
     transition:
@@ -340,13 +356,16 @@
     outline-offset: 4px;
   }
 
-  /* 照片占位图：微妙纹理 + 居中大号 Day N */
+  /* 照片占位图：填满白框内部（比例由外框决定），微妙纹理 + 居中大号 Day N */
   .photo-img {
     position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    align-self: stretch;
     display: flex;
     align-items: center;
     justify-content: center;
-    aspect-ratio: 4 / 3;
     overflow: hidden;
     background:
       repeating-linear-gradient(
@@ -374,15 +393,21 @@
     user-select: none;
   }
 
-  /* 底部留白 + 小字日期 */
+  /* 底部白边（拍立得的下沿）+ 手写感日期：固定占外框高度的 17% */
   .photo-day {
-    display: block;
-    padding: 8px 2px 10px;
-    font-size: 11px;
-    line-height: 1.2;
-    letter-spacing: 0.04em;
+    flex: none;
+    width: 100%;
+    align-self: stretch;
+    height: 17%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 2px;
+    font-size: clamp(10px, 1.15vw, 13px);
+    line-height: 1.1;
+    letter-spacing: 0.08em;
     text-align: center;
-    color: #7d6c5e;
+    color: #6f5d4d;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1046,12 +1071,75 @@
       ]
     },
 
-    /* 蓝玫瑰：15 片螺旋层叠，底层大、顶层小，深蓝 */
+    /* 蝴蝶兰：深紫，两侧大瓣 + 3 片萼片 + 2 片小唇瓣，共 7 片 */
+    phalaenopsis: {
+      label: '蝴蝶兰',
+      felt: '#e2d5e2',   // 毛毡墙底色：淡藕紫
+      viewBox: '0 0 100 132',
+      // 宽圆倒卵形：顶端圆润饱满，基部收窄
+      path: 'M50 128 C 30 116, 8 92, 8 56 ' +
+            'C 8 24, 28 4, 50 4 ' +
+            'C 72 4, 92 24, 92 56 ' +
+            'C 92 92, 70 116, 50 128 Z',
+      fill: [
+        { offset: '0%', color: '#b98ad8' },
+        { offset: '100%', color: '#4b2a72' }
+      ],
+      sheen: { color: '#efdffb', opacity: 0.5 },
+      stroke: '#3a1f5c',
+      strokeWidth: 0.9,
+      core: '#f0c95a',
+      coreRing: 'rgba(60, 35, 90, 0.55)',
+      stamen: '#e8c765',
+      stamenCount: 5,
+      shadow: 'rgba(90, 60, 130, 0.28)',
+      layers: [
+        // 两侧大花瓣：左右对称展开，最大最醒目
+        { count: 2, radius: 30, scale: 1.0, angles: [90, 270] },
+        // 3 片萼片：一片朝上，两片斜向下
+        { count: 3, radius: 26, scale: 0.9, angles: [0, 135, 225] },
+        // 2 片唇瓣：花心下方的小瓣
+        { count: 2, radius: 10, scale: 0.42, angles: [160, 200] }
+      ]
+    },
+
+    /* 亚洲百合：6 片星形花被片（外轮 3 + 内轮 3），杏橙色 */
+    asianLily: {
+      label: '亚洲百合',
+      felt: '#f2e3ca',   // 毛毡墙底色：暖米杏
+      viewBox: '0 0 100 140',
+      // 细长披针形：基部窄、瓣身修长、顶端收尖
+      path: 'M50 138 C 37 116, 27 88, 27 58 ' +
+            'C 27 28, 38 8, 50 2 ' +
+            'C 62 8, 73 28, 73 58 ' +
+            'C 73 88, 63 116, 50 138 Z',
+      fill: [
+        { offset: '0%', color: '#ffd58a' },
+        { offset: '100%', color: '#e96a1f' }
+      ],
+      sheen: { color: '#fff3cf', opacity: 0.55 },
+      stroke: '#c45412',
+      strokeWidth: 0.9,
+      core: '#b8470e',
+      coreRing: 'rgba(120, 55, 15, 0.5)',
+      stamen: '#7c3a14',
+      stamenCount: 6,
+      shadow: 'rgba(180, 90, 30, 0.28)',
+      layers: [
+        // 外轮 3 片：12 点、4 点、8 点方向
+        { count: 3, radius: 27, scale: 0.95, angles: [0, 120, 240] },
+        // 内轮 3 片：错开 60°，形成六角星
+        { count: 3, radius: 25, scale: 0.88, angles: [60, 180, 300] }
+      ]
+    },
+
+    /* 蓝玫瑰：暂时停用（paused: true → 不参与抽选、?flower= 也不生效）。
+       想恢复时删掉 paused 这一行即可。 */
     blueRose: {
       label: '蓝玫瑰',
-      felt: '#cfdae4',   // 毛毡墙底色：灰蓝
+      paused: true,
+      felt: '#cfdae4',
       viewBox: '0 0 100 132',
-      // 宽圆的瓣，顶端接近半圆，基部略收
       path: 'M50 126 C 28 118, 12 100, 12 74 ' +
             'C 12 44, 28 14, 50 8 ' +
             'C 72 14, 88 44, 88 74 ' +
@@ -1068,11 +1156,8 @@
       stamen: '#5f86c9',
       shadow: 'rgba(50, 85, 150, 0.28)',
       layers: [
-        // 外层 8 片：最大、最外
         { count: 8, radius: 26, scale: 1.0, offsetAngle: 0 },
-        // 中层 5 片：中号，错开 20° 形成螺旋错位
         { count: 5, radius: 15, scale: 0.7, offsetAngle: 20 },
-        // 内层 2 片：最小，靠近花心
         { count: 2, radius: 6, scale: 0.44, offsetAngle: 62 }
       ]
     }
@@ -1157,12 +1242,13 @@
    *  —— 刷新/进入页面都重新抽，且尽量不与上一次相同（存 sessionStorage）。
    *     URL ?flower=xxx 可强制指定，方便调试与截图。
    * ===================================================================== */
-  const FLOWER_KEYS = Object.keys(FLOWERS);
+  // 只把「未停用」的花种放进抽选池（蓝玫瑰 paused → 不参与抽选）
+  const FLOWER_KEYS = Object.keys(FLOWERS).filter(function (k) { return !FLOWERS[k].paused; });
   const LAST_FLOWER_KEY = 'petals-last-flower';
 
   function pickFlowerKey() {
     const forced = urlParams.get('flower');
-    if (forced && FLOWERS[forced]) return forced;
+    if (forced && FLOWERS[forced] && !FLOWERS[forced].paused) return forced;
 
     let last = '';
     try {
@@ -1470,9 +1556,14 @@
     return Math.max(180, Math.min(260, window.innerWidth * 0.2));
   }
 
-  // 照片整体高度（图片区 4:3 + 上下白边 + 底部 Day N 条）
-  function photoHeight(w) {
-    return Math.round(w * 0.75 + 10 + 10 + 26);
+  // 拍立得固定画幅：横版 4:3、竖版 4:5（比例写在 CSS 的 .is-landscape / .is-portrait 上）
+  function photoRatio(orientation) {
+    return orientation === 'portrait' ? 1.25 : 0.75;
+  }
+
+  // 照片整体高度（外框含白边、底部 Day 条）；orientation 缺省按竖版算（更高的那个）
+  function photoHeight(w, orientation) {
+    return Math.round(w * photoRatio(orientation || 'portrait'));
   }
 
   // 照片墙的可用矩形（相对视口）
@@ -1485,7 +1576,7 @@
     // 旋转会把外接矩形撑大，按最大倾角换算出「旋转后」的尺寸，
     // 否则照片边角会顶出视口被裁掉。
     const tiltRad = ((Number(PHOTO.tiltRange) || 8) * Math.PI) / 180;
-    const rawH = photoHeight(w);
+    const rawH = photoHeight(w, 'portrait');   // 按更高的竖版保守估算外接矩形
     const rw = Math.round(w * Math.cos(tiltRad) + rawH * Math.sin(tiltRad));
     const rh = Math.round(w * Math.sin(tiltRad) + rawH * Math.cos(tiltRad));
     const h = rh;
@@ -1571,6 +1662,10 @@
   function buildPhotoEl(day) {
     const a = document.createElement('a');
     a.className = 'photo is-locked';
+    // 固定画幅：横版 / 竖版随机（比例固定 4:3 或 4:5，不再用图片区 4:3 撑高）
+    const landscape = Math.random() < 0.5;
+    a.dataset.orientation = landscape ? 'landscape' : 'portrait';
+    a.classList.add(landscape ? 'is-landscape' : 'is-portrait');
     // 锁定期间 href 先不写，点上去什么也不会发生
     a.dataset.day = String(day);
     a.setAttribute('aria-label', '第 ' + day + ' 天的照片（占卜结束后可点击）');
@@ -1611,8 +1706,10 @@
       const pos = scatterSlot(i, count, rect);
       // left/top 用负 margin 换算成「中心点」定位，便于散布算法思考。
       // margin 取实际渲染宽度（不是旋转后的），否则会整体偏移。
-      el.style.marginLeft = Math.round(-(rect.rawW || rect.photoW) / 2) + 'px';
-      el.style.marginTop = Math.round(-(rect.rawW || rect.photoW) * 0.75 / 2 - 10) + 'px';
+      const ownW = el.offsetWidth || rect.rawW || rect.photoW;
+      const ownH = el.offsetHeight || photoHeight(ownW, el.dataset.orientation);
+      el.style.marginLeft = Math.round(-ownW / 2) + 'px';
+      el.style.marginTop = Math.round(-ownH / 2) + 'px';
       el.style.left = Math.round(pos.cx) + 'px';
       el.style.top = Math.round(pos.cy) + 'px';
     });
@@ -1783,7 +1880,11 @@
     if (!list.length) return;
 
     const data = list.map(function (el) {
-      return { day: Number(el.dataset.day), flower: roundFlowerKey };
+      return {
+        day: Number(el.dataset.day),
+        flower: roundFlowerKey,
+        orientation: el.dataset.orientation || 'landscape'
+      };
     });
 
     try {
@@ -1818,54 +1919,84 @@
     // 结束后的提示只剩底部中央一枚向下箭头（无结果卡片），
     // 底部只需给它留一条窄带的点击空间，照片可以铺得更满。
     const topPad = Math.ceil(24 + 200 * Math.tan((Number(PHOTO.tiltRange) || 8) * 0.6 * Math.PI / 180));
-    const bottomPad = 96;
+    // 底部给白色箭头留出完整点击区：箭头高 76 + 距底 max 52 + 余量 10
+    const bottomPad = 140;
     const availH = Math.max(120, vh - topPad - bottomPad);
     const availW = vw - 24;
 
-    // 找「能让照片最大」的列数：枚举列数，选最终照片宽度最大的方案
+    const gapX = 12;
+    const gapY = 12;
+    const ratios = list.map(function (el) {
+      return photoRatio(el.dataset.orientation);
+    });
+
+    // 枚举列数，选「照片能放到最大」的排法：
+    // 每一行按该行最高的那张（竖版 4:5 更高）算行高，横竖可以混排。
     let best = null;
     for (let c = 1; c <= count; c += 1) {
       const rows = Math.ceil(count / c);
-      // 宽度受可用宽 / 列数约束，高度受可用高 / 行数约束（每格含底部日期条）
-      const wByW = Math.floor(availW / c) - 10;
-      const wByH = Math.floor(availH / rows / 1.30) - 6;
-      const w = Math.min(wByW, wByH, 200);
-      if (!best || w > best.w) best = { cols: c, rows: rows, w: w };
+      let sumRatio = 0;
+      for (let r = 0; r < rows; r += 1) {
+        let m = 0;
+        for (let k = r * c; k < Math.min(count, (r + 1) * c); k += 1) {
+          if (ratios[k] > m) m = ratios[k];
+        }
+        sumRatio += m || 0.75;
+      }
+      const wByW = Math.floor((availW - (c - 1) * gapX) / c);
+      const wByH = Math.floor((availH - (rows - 1) * gapY) / sumRatio);
+      const w = Math.min(wByW, wByH, 210);
+      // 同样大小时优先列数多的排法（横排更舒展，不会一列竖着堆到底）
+      if (!best || w > best.w || (w === best.w && c > best.cols)) best = { cols: c, rows: rows, w: w };
     }
 
     const cols = best.cols;
     const rows = best.rows;
     const w = Math.max(56, best.w);
+    // 照片各自有 ±5° 左右的倾斜，旋转后的外接框会更大：
+    // 间距按宽度同比放大一点，避免相邻照片的边角相碰
+    const gap = Math.max(gapX, Math.round(w * 0.11));
 
-    const gapX = 10;
-    const cellH = Math.round(w * 1.30) + 8;
-    const gapY = 10;
+    // 每行行高 = 该行最大高度
+    const rowH = [];
+    for (let r = 0; r < rows; r += 1) {
+      let m = 0;
+      for (let k = r * cols; k < Math.min(count, (r + 1) * cols); k += 1) {
+        if (ratios[k] > m) m = ratios[k];
+      }
+      rowH.push(Math.round(w * (m || 0.75)));
+    }
+    const gapRow = Math.max(gapY, Math.round(w * 0.14));
+    const totalH = rowH.reduce(function (a, b) { return a + b; }, 0) + (rows - 1) * gapRow;
 
-    const totalW = cols * w + (cols - 1) * gapX;
-    const totalH = rows * cellH + (rows - 1) * gapY;
-
-    const startX = Math.round((vw - totalW) / 2);
+    // 每行按该行实际列数水平居中
     const startY = Math.round(topPad + Math.max(0, (availH - totalH) / 2));
-    // 兜底：首行不能高过 topPad（照片旋转后会更靠上）
-    const safeStartY = Math.max(topPad, startY);
 
     // 画廊里保留一点倾斜，不要排成一板一眼的网格
     const range = (Number(PHOTO.tiltRange) || 8) * 0.6;
 
-    for (let i = 0; i < count; i += 1) {
-      const el = list[i];
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-
-      el.style.width = w + 'px';
-      el.style.marginLeft = '0px';
-      el.style.marginTop = '0px';
-      el.style.left = Math.round(startX + col * (w + gapX)) + 'px';
-      el.style.top = Math.round(safeStartY + row * (cellH + gapY)) + 'px';
-      if (resetTilt) {
-        const t = (Math.random() * range * 2 - range).toFixed(1);
-        el.style.setProperty('--tilt', t + 'deg');
+    let y = startY;
+    for (let r = 0; r < rows; r += 1) {
+      const rowStart = r * cols;
+      const rowEnd = Math.min(count, rowStart + cols);
+      const n = rowEnd - rowStart;
+      const totalW = n * w + (n - 1) * gap;
+      const startX = Math.round((vw - totalW) / 2);
+      for (let i = rowStart; i < rowEnd; i += 1) {
+        const el = list[i];
+        const col = i - rowStart;
+        const h = Math.round(w * ratios[i]);
+        el.style.width = w + 'px';
+        el.style.marginLeft = '0px';
+        el.style.marginTop = '0px';
+        el.style.left = Math.round(startX + col * (w + gap)) + 'px';
+        el.style.top = Math.round(y + (rowH[r] - h) / 2) + 'px';
+        if (resetTilt) {
+          const t = (Math.random() * range * 2 - range).toFixed(1);
+          el.style.setProperty('--tilt', t + 'deg');
+        }
       }
+      y += rowH[r] + gapRow;
     }
   }
 
@@ -2074,7 +2205,7 @@
     document.body.classList.add('is-leaving');
     window.setTimeout(function () {
       window.location.href = './calendar.html?from=petals';
-    }, 620);
+    }, 1500);
   }
 
   /* =====================================================================
