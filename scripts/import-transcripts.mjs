@@ -22,7 +22,30 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const OUT_FILE = path.join(ROOT, 'data', 'diary.json');
+const META_FILE = path.join(ROOT, 'data', 'diary-articles.json');
 const TOTAL_DAYS = 30;
+
+/** 同一天多篇的先后顺序（按文件名里的集数 / 番外序号 / 设定序号） */
+function orderFromName(name) {
+  if (name.includes('飞奔向你3')) return 1;
+  if (name.includes('飞奔向你4')) return 2;
+  if (name.includes('番外1')) return 3;
+  if (name.includes('番外2')) return 4;
+  if (name.includes('设定2')) return 3;
+  if (name.includes('设定')) return 2;
+  if (/[（(]1[）)]/.test(name)) return 1;
+  if (/[（(]2[）)]/.test(name)) return 2;
+  return 0;
+}
+
+/** 文件名里的配对标注：【黄紫】【川野】【all】【RL】【LR】 */
+function tagsFromName(name) {
+  const m = name.match(/【(黄紫|川野|all|RL|LR)】/);
+  return m ? [m[1]] : [];
+}
+
+/** 同一天的多篇之间用分隔线隔开（保持顺序，便于在一天里读多篇） */
+const ARTICLE_SEP = '\n\n\n────────────\n\n\n';
 
 /**
  * 没有天数标注的文件 → 目标天。
@@ -164,7 +187,14 @@ async function main() {
     }
 
     if (!buckets.has(day)) buckets.set(day, []);
-    buckets.get(day).push({ file: name, text });
+    const firstLine = (text.split('\n').find((l) => l.trim()) || '').trim();
+    buckets.get(day).push({
+      file: name,
+      text,
+      order: orderFromName(name),
+      tags: tagsFromName(name),
+      title: firstLine
+    });
     log.ok(name + ' → 第 ' + day + ' 天（' + text.length + ' 字）' + reason);
   }
 
@@ -173,12 +203,20 @@ async function main() {
     return;
   }
 
-  // 2) 组装：同一天的多个文件用空行分隔
+  // 2) 组装：同一天的多个文件按「集数 / 番外序号 / 设定序号」排好，再用分隔线拼接
   const incoming = {};
+  const incomingMeta = {};
   for (const [day, items] of [...buckets.entries()].sort((a, b) => a[0] - b[0])) {
-    incoming[String(day)] = items.map((i) => i.text).join('\n\n');
+    items.sort((a, b) => (a.order - b.order) || a.file.localeCompare(b.file, 'zh'));
+    incoming[String(day)] = items.map((i) => i.text).join(ARTICLE_SEP);
+    incomingMeta[String(day)] = items.map((i, idx) => ({
+      order: idx + 1,
+      title: i.title,
+      tags: i.tags,
+      file: i.file
+    }));
     if (items.length > 1) {
-      log.info('  第 ' + day + ' 天合并了 ' + items.length + ' 个文件：' + items.map((i) => i.file).join('、'));
+      log.info('  第 ' + day + ' 天合并了 ' + items.length + ' 篇（按顺序）：' + items.map((i) => i.file).join('、'));
     }
   }
 
@@ -200,6 +238,15 @@ async function main() {
   }
   for (const key of Object.keys(incoming)) merged[key] = incoming[key];
 
+  let existingMeta = {};
+  try {
+    const parsedMeta = JSON.parse(await readFile(META_FILE, 'utf8'));
+    if (parsedMeta && typeof parsedMeta === 'object' && !Array.isArray(parsedMeta)) existingMeta = parsedMeta;
+  } catch (err) {
+    if (err.code !== 'ENOENT') log.warn('读取现有文章标注失败（' + err.message + '），从空对象开始');
+  }
+  for (const key of Object.keys(incomingMeta)) existingMeta[key] = incomingMeta[key];
+
   // 4) 汇总
   const days = Object.keys(incoming).map(Number).sort((a, b) => a - b);
   const totalChars = Object.values(incoming).reduce((s, t) => s + t.length, 0);
@@ -220,7 +267,9 @@ async function main() {
 
   await mkdir(path.dirname(OUT_FILE), { recursive: true });
   await writeFile(OUT_FILE, json, 'utf8');
+  await writeFile(META_FILE, JSON.stringify(existingMeta, null, 2) + '\n', 'utf8');
   log.info('已写入 ' + path.relative(ROOT, OUT_FILE) + '（' + json.length + ' 字节）');
+  log.info('已写入 ' + path.relative(ROOT, META_FILE) + '（文章顺序与标注）');
 }
 
 main().catch((err) => {

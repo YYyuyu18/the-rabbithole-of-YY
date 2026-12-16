@@ -5016,13 +5016,16 @@
       clean.push({ day: day, flower: flower, orientation: orientation, photo: photo, photoId: photoId });
     });
 
-    // 按天数去重 + 排序
+    // 去重 + 排序
+    // 新数据：以照片 id 为键（多张照片可以指向同一天 → 不能按天去重）
+    // 旧数据（没有 photoId）：仍按天去重，避免旧的占位记录重复
     const seen = {};
     const result = [];
     clean.sort(function (a, b) { return a.day - b.day; });
     clean.forEach(function (item) {
-      if (seen[item.day]) return;
-      seen[item.day] = true;
+      const key = item.photoId ? ('id:' + item.photoId) : ('day:' + item.day);
+      if (seen[key]) return;
+      seen[key] = true;
       result.push(item);
     });
 

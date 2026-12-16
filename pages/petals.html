@@ -1009,9 +1009,11 @@
 
     // 照片生成策略
     photoStrategy: {
-      // 每 3–4 片花瓣掉落必须出现一张照片（顺序随机，最后一片必出）
-      gapMin: 3,
-      gapMax: 4,
+      // 每 1–2 片花瓣掉落必须出现一张照片；绝大多数间隔是 1 片
+      gapMin: 1,
+      gapMax: 2,
+      // 间隔取 1 的概率（0.8 = 大多数时候，掉一片就出一张）
+      oneGapChance: 0.82,
       // 照片对应天数的可选范围（随机抽取、不重复）
       dayMin: 1,
       dayMax: 30
@@ -1386,15 +1388,39 @@
   }
 
   /* =====================================================================
+   *  日记（文章）标签 → 可被照片指向的天数
+   *  来自《国王-文字稿》文件名标注：【黄紫】【川野】【all】【RL】【LR】，
+   *  与 data/diary.json 的日期严格一致（见 data/diary-articles.json）。
+   *  —— 只有「整天都是同一标注」的日子才分给对应的花：
+   *     黄紫：7 / 10 / 15 / 16 / 17 / 19
+   *     川野：5 / 8 / 11 / 13 / 14 / 20 / 21
+   *     （4、6 两天天同时有黄紫与川野的两篇 → 不分配给四朵定向花）
+   *  —— 雏菊没有限定标注：可以落在任何有文章的一天（1–21）。
+   * ===================================================================== */
+  const DIARY_TAG_DAYS = {
+    huangzi: [7, 10, 15, 16, 17, 19],
+    chuanye: [5, 8, 11, 13, 14, 20, 21],
+    all: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+  };
+
+  const FLOWER_DAY_TAG = {
+    daisy: 'all',
+    marigold: 'huangzi',
+    phalaenopsis: 'huangzi',
+    asianLily: 'chuanye',
+    iris: 'chuanye'
+  };
+
+  /* =====================================================================
    *  本轮占卜计划
    *  —— 字幕：第 1 片「喜欢」、第 2 片「讨厌」…最后一片强制「喜欢」。
-   *  —— 照片节奏：每掉 3–4 片花瓣必出一张照片。
-   *     把总瓣数随机拆成若干个 3 / 4 的和，累加位置就是出照片的花瓣序号
-   *     （例如 12 片 → 3,6,9,12 或 4,8,12；7 片 → 3,7 或 4,7）。
+   *  —— 照片节奏：每掉 1–2 片花瓣必出一张照片，绝大多数间隔是 1 片（82%）。
+   *     把总瓣数拆成若干 1 / 2 的和，累加位置就是出照片的花瓣序号；
    *     最后一片必出照片；字幕与照片互不影响。
    *  —— 照片从当前花种对应的文件夹（PHOTO_LIBRARY）随机抽取：
    *     一轮之内不重复；同一花种连续多轮时用「照片袋」轮换，
    *     整个文件夹都轮过一遍后再重新洗牌。
+   *  —— 照片上的 Day N 只会指向与花种标注匹配的文章日子（见 DIARY_TAG_DAYS）。
    * ===================================================================== */
   function shuffleArray(list) {
     const arr = list.slice();
@@ -1407,32 +1433,39 @@
     return arr;
   }
 
-  // 把总瓣数随机拆成 3 与 4 的和，返回「第几片掉落后出照片」的序号（1 起，递增，末位 = total）
-  function planPhotoSteps(total) {
-    const can = new Array(total + 1).fill(false);
-    can[0] = true;
-    for (let n = 1; n <= total; n += 1) {
-      if (n >= 3 && can[n - 3]) can[n] = true;
-      if (n >= 4 && can[n - 4]) can[n] = true;
+  // 把总瓣数拆成若干 1 / 2 的和，返回「第几片掉落后出照片」的序号（1 起、递增、末位 = total）。
+  // 绝大多数间隔是 1 片。maxPhotos 是本花种照片池的大小：间隔不能超过 1–2 片且不能重复用图时，
+  // 最多只能出 maxPhotos 张 → 把间隔均匀拉长到 2（如金盏花 16 瓣 / 10 张图 → 10 个间隔里 6 个是 2、4 个是 1）。
+  function planPhotoSteps(total, maxPhotos) {
+    const strat = CONFIG.photoStrategy || {};
+    const pOne = Number(strat.oneGapChance) || 0.82;
+    const cap = Math.max(1, Math.min(total, Number(maxPhotos) || total));
+
+    // 先按「1 片为主、偶尔 2 片」随机生成间隔
+    const gaps = [];
+    let remain = total;
+    while (remain > 0) {
+      let g = remain === 1 ? 1 : (Math.random() < pOne ? 1 : 2);
+      if (g > remain) g = remain;
+      gaps.push(g);
+      remain -= g;
+    }
+
+    // 需要出的张数比照片池还多 → 在「不重复」的前提下最多出 cap 张：
+    // 把所有间隔先设为 1，再把 (total - cap) 个间隔各加长 1 片（随机挑位置）
+    if (gaps.length > cap) {
+      const extra = total - cap;
+      const idx = shuffleArray(Array.from({ length: cap }, function (_, i) { return i; }));
+      const out = new Array(cap).fill(1);
+      for (let i = 0; i < Math.min(extra, cap); i += 1) out[idx[i]] = 2;
+      if (extra > cap) out[0] += extra - cap;   // 极端兜底（正常花种用不到）
+      gaps.length = 0;
+      for (let i = 0; i < out.length; i += 1) gaps.push(out[i]);
     }
 
     const positions = [];
-    if (!can[total]) {
-      // 兜底（瓣数太小、无法用 3/4 凑满时）：尽量每 3 片一张，最后一片必出
-      for (let i = 3; i < total; i += 3) positions.push(i);
-      if (!positions.length || positions[positions.length - 1] !== total) positions.push(total);
-      return positions;
-    }
-
-    let n = total;
-    while (n > 0) {
-      const opts = [];
-      if (n >= 3 && can[n - 3]) opts.push(3);
-      if (n >= 4 && can[n - 4]) opts.push(4);
-      const step = opts[Math.floor(Math.random() * opts.length)];
-      positions.unshift(n);   // 当前的 n 本身就是一个照片落点
-      n -= step;
-    }
+    let acc = 0;
+    for (let i = 0; i < gaps.length; i += 1) { acc += gaps[i]; positions.push(acc); }
     return positions;
   }
 
@@ -1490,30 +1523,37 @@
     return picked;
   }
 
-  function shuffleDays() {
-    const strat = CONFIG.photoStrategy || {};
-    const lo = Number(strat.dayMin) || 1;
-    const hi = Number(strat.dayMax) || 30;
-    const pool = [];
-    for (let d = lo; d <= hi; d += 1) pool.push(d);
-    return shuffleArray(pool);
+  // 照片对应的天数：按花种的标注挑「同标注」的日子。
+  // 池子里的日子一轮内先洗牌、尽量不重复；张数多于日子数时（如金盏花 10 张图只对应 6 天）继续轮换。
+  function makeDayPool(flowerKey, count) {
+    const tag = FLOWER_DAY_TAG[flowerKey] || 'all';
+    const pool = (DIARY_TAG_DAYS[tag] || DIARY_TAG_DAYS.all).slice();
+    if (!pool.length || count <= 0) return [];
+    const out = [];
+    let order = shuffleArray(pool);
+    while (out.length < count) {
+      if (!order.length) order = shuffleArray(pool);
+      out.push(order.shift());
+    }
+    return out;
   }
 
   function makeRoundPlan(total) {
-    const positions = planPhotoSteps(total);
+    const lib = PHOTO_LIBRARY[roundFlowerKey] || [];
+    const positions = planPhotoSteps(total, lib.length);
     return {
       photoAt: positions,                                   // 第几片掉落时出照片
       photos: drawPhotos(roundFlowerKey, positions.length), // 本轮抽好的照片（不重复）
-      days: shuffleDays(),                                  // 随机不重复天数池
+      days: makeDayPool(roundFlowerKey, positions.length),  // 与花种标注匹配的天数（按顺序取）
       dayCursor: 0
     };
   }
 
-  // 取一个还没用过的随机天数
+  // 取下一个天数
   function takeDay() {
     const st = roundState;
     if (!st || !st.days.length) return null;
-    if (st.dayCursor >= st.days.length) st.dayCursor = 0;   // 池子用尽则回绕（正常轮次用不到）
+    if (st.dayCursor >= st.days.length) st.dayCursor = 0;
     const day = st.days[st.dayCursor];
     st.dayCursor += 1;
     return day;
@@ -1903,9 +1943,13 @@
     if (!photoStageEl) return;
     if (!day) return;
 
-    // 天数已用过就不再重复挂（防定时器与快速点击叠加）
+    // 同一张照片已经挂上就不再重复挂（防定时器与快速点击叠加）
+    // 注意：不同照片可以指向同一天（标注匹配的日子比照片少时），所以不能按 day 判重
+    const shotKey = shot && shot.id ? ('id:' + shot.id) : ('day:' + day);
     const exists = photoEls.some(function (el) {
-      return el && Number(el.dataset.day) === Number(day);
+      if (!el) return false;
+      const key = el.dataset.photoId ? ('id:' + el.dataset.photoId) : ('day:' + el.dataset.day);
+      return key === shotKey;
     });
     if (exists) return;
 
@@ -2098,22 +2142,36 @@
 
     const cols = best.cols;
     const rows = best.rows;
-    const w = Math.max(56, best.w);
-    // 照片各自有 ±5° 左右的倾斜，旋转后的外接框会更大：
-    // 间距按宽度同比放大一点，避免相邻照片的边角相碰
-    const gap = Math.max(gapX, Math.round(w * 0.11));
+    let w = Math.max(56, best.w);
 
-    // 每行行高 = 该行最大高度
-    const rowH = [];
-    for (let r = 0; r < rows; r += 1) {
-      let m = 0;
-      for (let k = r * cols; k < Math.min(count, (r + 1) * cols); k += 1) {
-        if (ratios[k] > m) m = ratios[k];
+    // 按实际用的 gap / gapRow 校验：上面选 w 时只用了 gapX/gapY，
+    // 但防碰而放大的 gap、gapRow 会把总高/总宽撑出可用区域。
+    // 如果超了，就一点点把照片缩小（最多试到 56px），
+    // 保证整组照片完整落在「顶部留白 ~ 底部箭头」之间。
+    let gap = gapX;
+    let gapRow = gapY;
+    let rowH = [];
+    let totalH = 0;
+    let maxRowW = 0;
+    for (let pass = 0; pass < 80; pass += 1) {
+      gap = Math.max(gapX, Math.round(w * 0.11));
+      gapRow = Math.max(gapY, Math.round(w * 0.14));
+      rowH = [];
+      maxRowW = 0;
+      for (let r = 0; r < rows; r += 1) {
+        let m = 0;
+        for (let k = r * cols; k < Math.min(count, (r + 1) * cols); k += 1) {
+          if (ratios[k] > m) m = ratios[k];
+        }
+        rowH.push(Math.round(w * (m || 0.75)));
+        const nRow = Math.min(count, (r + 1) * cols) - r * cols;
+        maxRowW = Math.max(maxRowW, nRow * w + (nRow - 1) * gap);
       }
-      rowH.push(Math.round(w * (m || 0.75)));
+      totalH = rowH.reduce(function (acc, v) { return acc + v; }, 0) + (rows - 1) * gapRow;
+      if (totalH <= availH && maxRowW <= availW) break;
+      if (w <= 56) break;
+      w -= 2;
     }
-    const gapRow = Math.max(gapY, Math.round(w * 0.14));
-    const totalH = rowH.reduce(function (a, b) { return a + b; }, 0) + (rows - 1) * gapRow;
 
     // 每行按该行实际列数水平居中
     const startY = Math.round(topPad + Math.max(0, (availH - totalH) / 2));
