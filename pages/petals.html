@@ -46,8 +46,9 @@
   /* =====================================================================
      毛毡墙：整页就是一块铺满屏幕的毛毡板，镜头正对着板面（没有桌面/上下层）
      —— 底色由 --felt 控制，随花朵主色 0.8s 平滑过渡；
-        ::before 是细密的毛毡颗粒噪点（SVG feTurbulence），
-        ::after 是纤维纹理 + 柔和光照 + 四周轻微暗角。
+        ::before 是三层细密毛毡噪点（SVG feTurbulence，高频颗粒清晰可见）；
+        ::after 是多向纤维纹理 + 左上柔光 + 四周明显暗角；
+        容器再加内阴影，让墙面有厚度、像近距离拍的实物。
      ===================================================================== */
   .felt-wall {
     position: fixed;
@@ -57,9 +58,12 @@
     background-color: var(--felt);
     transition: background-color 0.8s ease;
     pointer-events: none;
+    box-shadow:
+      inset 0 0 160px rgba(60, 40, 20, 0.30),
+      inset 0 0 40px rgba(50, 35, 20, 0.24),
+      inset 0 2px 0 rgba(255, 255, 255, 0.32);
   }
 
-  /* 毛毡颗粒：两层细密噪点（一层细、一层拉长的纤维），整体压暗一点 */
   .felt-wall::before {
     content: '';
     position: absolute;
@@ -68,31 +72,31 @@
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.012 0.9' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E"),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23g)'/%3E%3C/svg%3E");
-    background-size: 160px 160px, 300px 300px, 90px 90px;
+    background-size: 150px 150px, 280px 280px, 80px 80px;
     background-repeat: repeat, repeat, repeat;
-    opacity: 0.32;
+    opacity: 0.62;
     mix-blend-mode: multiply;
+    filter: contrast(1.8) brightness(0.92);
   }
 
-  /* 纤维感 + 柔和打光 + 四周轻微暗角，避免纯色平面的塑料感 */
   .felt-wall::after {
     content: '';
     position: absolute;
     inset: 0;
     background:
-      /* 横向微微起伏的纤维（长短不一） */
       repeating-linear-gradient(93deg,
-        rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 4px, rgba(0, 0, 0, 0.015) 4px 5px, transparent 5px 11px),
+        rgba(255, 255, 255, 0.10) 0 1px, transparent 1px 4px,
+        rgba(0, 0, 0, 0.055) 4px 5px, transparent 5px 11px),
       repeating-linear-gradient(176deg,
-        rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 8px),
-      /* 斜向细毛 */
+        rgba(255, 255, 255, 0.075) 0 1px, transparent 1px 8px),
       repeating-linear-gradient(32deg,
-        rgba(90, 70, 50, 0.022) 0 1px, transparent 1px 9px),
-      /* 柔和打光：左上亮、右下暗 */
-      radial-gradient(130% 100% at 42% 30%,
-        rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 58%),
-      radial-gradient(120% 120% at 50% 50%,
-        transparent 48%, rgba(70, 45, 25, 0.18) 100%);
+        rgba(70, 50, 35, 0.055) 0 1px, transparent 1px 9px),
+      repeating-linear-gradient(148deg,
+        rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 13px),
+      radial-gradient(120% 90% at 40% 26%,
+        rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 58%),
+      radial-gradient(115% 115% at 50% 48%,
+        transparent 34%, rgba(60, 38, 20, 0.24) 82%, rgba(40, 24, 12, 0.36) 100%);
     pointer-events: none;
   }
 
@@ -155,7 +159,6 @@
 
   .site-header,
   .flower,
-  .result,
   .noscript {
     pointer-events: auto;
   }
@@ -629,149 +632,112 @@
     100% { opacity: 0; transform: translateY(-16px) scale(0.95); }
   }
 
-  /* ===== 结果 ===== */
+  /* =====================================================================
+     结束后的提示：去掉结果卡片 / 文字 / 按钮框，
+     只在屏幕正下方中央留一枚白色半透明的向下箭头（点击后拉远去看书桌）。
+     结果文案只写进 DOM 供读屏，不再显示成 UI。
+     ===================================================================== */
   .result {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: clamp(22px, 5vh, 52px);
+    z-index: 7;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    max-width: min(92vw, 420px);
-    padding: clamp(18px, 3vh, 28px) clamp(22px, 6vw, 36px);
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    border-radius: 22px;
-    background: rgba(255, 255, 255, 0.62);
-    box-shadow: 0 14px 36px rgba(198, 128, 158, 0.16);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    text-align: center;
-    opacity: 0;
-    transform: translateY(12px);
-    transition: opacity 0.55s ease, transform 0.55s ease;
+    justify-content: center;
+    pointer-events: none;
+    font-size: 0;
+    line-height: 0;
   }
 
   .result[hidden] {
     display: none;
   }
 
-  .result.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  .result-label {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.22em;
-    text-indent: 0.22em;
-    color: var(--ink-soft);
-  }
-
-  .result-text {
-    margin: 0;
-    font-size: clamp(20px, 5.4vw, 26px);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #7a3c53;
-  }
-
+  .result-label,
+  .result-text,
   .result-note {
-    margin: 0;
-    font-size: clamp(12px, 3.2vw, 14px);
-    line-height: 1.6;
-    color: var(--ink-soft);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
-  .result-note[hidden] {
+  /* 「再占一次」不再显示成按钮 —— 刷新页面就是新的一轮 */
+  .restart {
     display: none;
   }
 
-  /* 占卜结束后的「↓ 拉远看看」：明显的暖色大按钮，轻微上下浮动 */
+  /* 白色半透明的向下箭头：唯一露出的收尾提示，无边框无底色无文字 */
   .zoom-out {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    min-height: 52px;
-    margin-top: 12px;
-    padding: 0 34px;
+    width: 76px;
+    height: 76px;
+    padding: 0;
     border: 0;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #9a6650 0%, #7d4b38 100%);
-    color: #fff7ee;
-    font-family: inherit;
-    font-size: clamp(15px, 4vw, 17px);
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    border-radius: 50%;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.88);
     cursor: pointer;
-    box-shadow:
-      0 14px 28px rgba(90, 55, 35, 0.32),
-      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
+    filter:
+      drop-shadow(0 3px 8px rgba(50, 32, 18, 0.45))
+      drop-shadow(0 1px 2px rgba(30, 18, 8, 0.5));
   }
 
   .zoom-out[hidden] {
     display: none;
   }
 
+  .zoom-out svg {
+    display: block;
+    width: 46px;
+    height: 46px;
+  }
+
+  .zoom-out svg path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
   .zoom-out.is-visible {
     animation:
-      arrowIn 0.45s ease forwards,
-      arrowFloat 1.8s ease-in-out 0.45s infinite;
+      arrowIn 0.5s ease forwards,
+      arrowFloat 1.9s ease-in-out 0.5s infinite;
   }
 
   .zoom-out:hover {
-    filter: brightness(1.06);
+    color: #fff;
   }
 
-  .zoom-out:active {
-    transform: scale(0.97);
-  }
-
+  /* 聚焦时也不要出现圆框（按钮被脚本聚焦，圆框会被误认为 UI 卡片） */
+  .zoom-out:focus,
   .zoom-out:focus-visible {
-    outline: 2px solid #4c2f22;
-    outline-offset: 3px;
+    outline: none;
   }
 
   @keyframes arrowIn {
-    0% { opacity: 0; transform: translateY(8px); }
+    0% { opacity: 0; transform: translateY(10px); }
     100% { opacity: 1; transform: translateY(0); }
   }
 
   @keyframes arrowFloat {
     0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
-  }
-
-  .restart {
-    min-height: 44px;
-    margin-top: 6px;
-    padding: 0 28px;
-    border: 0;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #f7a8c2 0%, #e58aa9 100%);
-    color: #fff;
-    font-family: inherit;
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    cursor: pointer;
-    box-shadow: 0 8px 20px rgba(214, 118, 154, 0.32);
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
-  }
-
-  .restart:hover {
-    box-shadow: 0 10px 24px rgba(214, 118, 154, 0.42);
-  }
-
-  .restart:active {
-    transform: scale(0.97);
-  }
-
-  .restart:focus-visible {
-    outline: 2px solid #7a4159;
-    outline-offset: 3px;
+    50% { transform: translateY(-7px); }
   }
 
   .noscript {
@@ -785,10 +751,9 @@
     text-align: center;
   }
 
-  /* ===== 画廊态：结果面板沉到底部，把中央让给照片 ===== */
+  /* ===== 画廊态：花朵淡出，把整块板面让给照片（没有结果面板占位） ===== */
   body.is-gallery .page {
     justify-content: flex-end;
-    padding-bottom: clamp(18px, 3vh, 30px);
   }
 
   body.is-gallery .site-header,
@@ -796,15 +761,6 @@
     position: absolute;
     opacity: 0;
     pointer-events: none;
-  }
-
-  body.is-gallery .result {
-    margin-top: auto;
-    padding: clamp(12px, 2vh, 16px) clamp(18px, 5vw, 28px);
-  }
-
-  body.is-gallery .result-text {
-    font-size: clamp(17px, 4.4vw, 21px);
   }
 
   /* ===== 小屏 ===== */
@@ -849,19 +805,9 @@
       transform: none;
     }
 
-    .result {
-      transform: none;
-      transition-duration: 0.15s;
-    }
-
-    .result,
     .petal-shape,
     .flower-core {
       transition-duration: 0.15s;
-    }
-
-    .restart:active {
-      transform: none;
     }
   }
 </style>
@@ -908,13 +854,18 @@
       <div class="petals" id="petals"></div>
     </div>
 
+    <!-- 占卜结束：不显示任何结果卡片/文字框，只在屏幕正下方中央
+         淡入一枚白色半透明的向下箭头；点它才“拉远”去看书桌 -->
     <section class="result" id="result" role="status" aria-live="polite" hidden>
       <p class="result-label">占卜结果</p>
       <p class="result-text" id="resultText"></p>
       <p class="result-note" id="resultNote"></p>
-      <button type="button" class="restart" id="restart">再占一次</button>
-      <!-- 占卜结束：不自动跳转，点这个箭头才“拉远”去看书桌 -->
-      <button type="button" class="zoom-out" id="zoomOut" hidden>↓ 拉远看看</button>
+      <button type="button" class="restart" id="restart" tabindex="-1" aria-hidden="true"></button>
+      <button type="button" class="zoom-out" id="zoomOut" hidden aria-label="拉远看看，去书桌">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <path d="M24 10 V36 M12 25 L24 37 L36 25" />
+        </svg>
+      </button>
     </section>
 
     <noscript>
@@ -1864,16 +1815,10 @@
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
-    // 结果面板实际占用的高度（画完再量，比写死更准）
-    const resultEl = document.getElementById('result');
-    const resultH = resultEl && !resultEl.hidden
-      ? Math.round(resultEl.getBoundingClientRect().height)
-      : 150;
-
-    // 顶部要留出「旋转后外接矩形」多出来的部分，否则第一行照片会被切掉
-    const tiltMax = (Number(PHOTO.tiltRange) || 8) * 0.6;
-    const topPad = Math.ceil(24 + 200 * Math.tan(tiltMax * Math.PI / 180));
-    const bottomPad = resultH + 28;
+    // 结束后的提示只剩底部中央一枚向下箭头（无结果卡片），
+    // 底部只需给它留一条窄带的点击空间，照片可以铺得更满。
+    const topPad = Math.ceil(24 + 200 * Math.tan((Number(PHOTO.tiltRange) || 8) * 0.6 * Math.PI / 180));
+    const bottomPad = 96;
     const availH = Math.max(120, vh - topPad - bottomPad);
     const availW = vw - 24;
 
@@ -2092,13 +2037,9 @@
     // 照片汇聚到屏幕中央，进入可仔细查看的画廊态
     openGallery();
 
+    // 结束时不出现任何结果卡片：结果文案只留在 DOM 里给读屏，
+    // 视觉上只在屏幕正下方中央淡入一枚白色半透明的向下箭头。
     resultEl.hidden = false;
-    window.requestAnimationFrame(function () {
-      resultEl.classList.add('is-visible');
-    });
-
-    // 结束时不自动跳转：淡入一个明显的“↓ 拉远看看”箭头，
-    // 用户点了才做拉远过渡并去日历页。
     if (zoomOutBtn) {
       zoomOutBtn.hidden = false;
       window.requestAnimationFrame(function () {

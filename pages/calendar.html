@@ -5984,23 +5984,28 @@
     }
   }
 
-  // 点击背景照片 → 切到该天
-  // 合上日记时只切天数、保持合上（用户自己点「重新打开日记」才翻开），
-  // 这样点击照片不会打断「看照片墙」的状态。
+  // 点击背景照片 → 直接翻开那一天的日记
+  // —— 照片就是那一天的入口：点一下先翻开合上的日记，再翻到对应天，
+  //    不需要再手动点一次台历。
   function gotoSavedDay(day) {
     const d = Math.max(1, Math.min(TOTAL, Number(day) || 1));
+
+    // 日记合着的时候：先翻开，这样接下来的翻页动画是看得见的
+    const wasClosed = document.body.classList.contains('journal-closed');
+    if (wasClosed) {
+      openJournal();
+    }
 
     if (d !== currentDay) {
       goToDay(d);
     }
     syncWallCurrent();
 
-    // 合上状态下，把「点台历翻开可看到第 N 天」写进台历的无障碍标签
-    if (document.body.classList.contains('journal-closed') && closedBookEl) {
-      closedBookEl.setAttribute(
-        'aria-label',
-        '已选第 ' + d + ' 天，点击台历翻开查看'
-      );
+    // 翻开后焦点交回日历卡片上的「合上日记」，方便键盘继续操作
+    if (wasClosed && closeJournalBtn) {
+      window.setTimeout(function () {
+        closeJournalBtn.focus({ preventScroll: true });
+      }, 60);
     }
   }
 
