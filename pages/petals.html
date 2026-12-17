@@ -44,7 +44,7 @@
     min-height: 100vh;
     min-height: 100dvh;
     /* 山字瓜子体整体偏窄、字距偏紧：标题/按钮/正文一起松一点，易读性更好 */
-    font-size: 16px;
+    font-size: 24px;
     letter-spacing: 0.02em;
     background: var(--felt);
     transition: background-color 0.8s ease;
@@ -188,7 +188,7 @@
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.55);
     color: #8a6272;
-    font-size: 13px;
+    font-size: 19.5px;
     text-decoration: none;
     transition: background 0.2s ease;
   }
@@ -204,7 +204,7 @@
 
   h1 {
     margin: 0;
-    font-size: clamp(22px, 5vw, 30px);
+    font-size: clamp(33px, 7.5vw, 45px);
     font-weight: 700;
     letter-spacing: 0.14em;
     text-indent: 0.14em;
@@ -214,7 +214,7 @@
 
   .hint {
     margin: 10px 0 0;
-    font-size: clamp(12px, 3.2vw, 14px);
+    font-size: clamp(18px, 4.8vw, 21px);
     letter-spacing: 0.06em;
     color: var(--ink-soft);
   }
@@ -413,7 +413,7 @@
   /* 占位图中央的大号日号 */
   .photo-daynum {
     position: relative;
-    font-size: clamp(22px, 2.4vw, 30px);
+    font-size: clamp(33px, 3.6vw, 45px);
     font-weight: 700;
     letter-spacing: 0.06em;
     color: rgba(108, 92, 78, 0.42);
@@ -431,7 +431,7 @@
     align-items: center;
     justify-content: center;
     padding: 0 2px;
-    font-size: clamp(10px, 1.15vw, 13px);
+    font-size: clamp(15px, 1.725vw, 19.5px);
     line-height: 1.1;
     letter-spacing: 0.08em;
     text-align: center;
@@ -656,7 +656,7 @@
     text-align: center;
     font-family: "Shanzi Guazi", "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC",
       "SimSun", Georgia, "Times New Roman", serif;
-    font-size: clamp(32px, 7.6vw, 52px);
+    font-size: clamp(48px, 11.4vw, 78px);
     font-weight: 600;
     letter-spacing: 0.06em;
     line-height: 1.3;
@@ -802,7 +802,7 @@
     padding: 14px 16px;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.72);
-    font-size: 14px;
+    font-size: 21px;
     line-height: 1.6;
     text-align: center;
   }
@@ -827,7 +827,7 @@
 
     .caption {
       top: clamp(120px, 21vh, 190px);
-      font-size: clamp(30px, 9vw, 42px);
+      font-size: clamp(45px, 13.5vw, 63px);
     }
   }
 
@@ -1020,8 +1020,8 @@
 
     // 字幕：每掉一片严格交替显示「喜欢 / 讨厌」，从第 1 片「喜欢」开始
     captions: {
-      like: '喜欢',
-      dislike: '讨厌'
+      like: '“喜欢”',
+      dislike: '“讨厌”'
     },
 
     // 照片生成策略
@@ -1041,7 +1041,7 @@
 
     // 最终结果：占卜结束（最后一张照片生成后）显示这一条
     results: [
-      { text: '喜欢', note: '答案就藏在花瓣里。' }
+      { text: '“喜欢”', note: '答案就藏在花瓣里。' }
     ],
 
     // 时间参数（毫秒，resultDelay 除外，是占掉落时长的比例）
@@ -1739,7 +1739,7 @@
     // 总花瓣数为偶数时，最后一片原本是「讨厌」，按规则强制改成「喜欢」
     const isLike = (droppedCount % 2 === 1) || isLast;
     const captions = CONFIG.captions || {};
-    showCaption(isLike ? (captions.like || '喜欢') : (captions.dislike || '讨厌'));
+    showCaption(isLike ? (captions.like || '“喜欢”') : (captions.dislike || '“讨厌”'));
 
     // ===== 照片节奏：每 3–4 片花瓣必出 1 张（与喜欢/讨厌字幕无关） =====
     // 在「点击这一刻」就把这一张要用的照片取出来，

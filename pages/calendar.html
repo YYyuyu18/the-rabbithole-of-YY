@@ -30,10 +30,10 @@
     box-sizing: border-box;
   }
 
-  /* 日历界面字体：平方上上谦体（猫啃网，免费商用） */
+  /* 日历界面字体：五十三班楷体（猫啃网，免费商用） */
   @font-face {
-    font-family: "PingFang ShangShangQian";
-    src: url('../assets/fonts/pingfang-shangshangqian.woff2') format('woff2');
+    font-family: "WuShiSanBanKaiTi";
+    src: url('../assets/fonts/wushisanban-kaiti.woff2') format('woff2');
     font-weight: 400;
     font-style: normal;
     font-display: swap;
@@ -51,7 +51,7 @@
     /* 兜底底色：新背景是固定定位图层，这里只负责图片未就绪时不闪白 */
     background-color: var(--desk-fallback);
     color: var(--ink);
-    font-family: "PingFang ShangShangQian", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    font-family: "WuShiSanBanKaiTi", -apple-system, BlinkMacSystemFont, "Segoe UI",
       "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -126,7 +126,7 @@
     background: rgba(255, 255, 255, 0.62);
     border: 1px solid rgba(255, 255, 255, 0.9);
     color: #7c6a58;
-    font-size: 13px;
+    font-size: 19.5px;
     text-decoration: none;
     white-space: nowrap;
     transition: background 0.2s ease;
@@ -139,7 +139,7 @@
 
   .page-title {
     margin: 0;
-    font-size: clamp(16px, 4vw, 19px);
+    font-size: clamp(24px, 6vw, 28.5px);
     font-weight: 700;
     letter-spacing: 0.1em;
     color: #6b5947;
@@ -148,7 +148,7 @@
   .counter {
     min-width: 64px;
     text-align: right;
-    font-size: 12px;
+    font-size: 18px;
     letter-spacing: 0.04em;
     color: var(--ink-soft);
     font-variant-numeric: tabular-nums;
@@ -692,7 +692,8 @@
   .board-note {
     position: absolute;
     width: clamp(100px, 7.8vw, 124px);
-    aspect-ratio: 1 / 1;
+    /* 放大字体后预览文字会多折一行，便签稍加高，避免被裁掉 */
+    aspect-ratio: 1 / 1.4;
     display: flex;
     flex-direction: column;
     padding: 11px 10px 8px;
@@ -751,7 +752,7 @@
   .board-note-tape {
     display: block;
     flex: none;
-    font-size: 9px;
+    font-size: 13.5px;
     letter-spacing: 0.24em;
     color: rgba(122, 100, 48, 0.72);
     margin-bottom: 4px;
@@ -762,8 +763,8 @@
     min-height: 0;
     overflow: hidden;
     text-align: left;
-    font-family: "PingFang ShangShangQian", "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
-    font-size: 10.5px;
+    font-family: "WuShiSanBanKaiTi", "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+    font-size: 15.75px;
     line-height: 1.62;
     letter-spacing: 0.01em;
     white-space: pre-wrap;
@@ -777,7 +778,7 @@
     flex: none;
     display: block;
     margin-top: 2px;
-    font-size: 9px;
+    font-size: 13.5px;
     letter-spacing: 0.1em;
     color: rgba(122, 100, 48, 0.6);
     text-align: right;
@@ -839,7 +840,7 @@
 
   .note-read-title {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 18.75px;
     font-weight: 700;
     letter-spacing: 0.22em;
     color: #87703a;
@@ -857,7 +858,7 @@
     background: rgba(255, 255, 255, 0.55);
     color: #7a6530;
     font-family: inherit;
-    font-size: 20px;
+    font-size: 30px;
     line-height: 1;
     cursor: pointer;
     transition: background 0.15s ease;
@@ -875,8 +876,8 @@
   .note-read-text {
     margin: 0;
     overflow-y: auto;
-    font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
-    font-size: clamp(14px, 1.5vw, 16px);
+    font-family: "WuShiSanBanKaiTi", "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+    font-size: clamp(21px, 2.25vw, 24px);
     line-height: 1.95;
     letter-spacing: 0.02em;
     color: #5d4c24;
@@ -900,17 +901,17 @@
     }
 
     .board-note-tape {
-      font-size: 8px;
+      font-size: 12px;
       margin-bottom: 2px;
     }
 
     .board-note-text {
-      font-size: 9px;
+      font-size: 13.5px;
       line-height: 1.5;
     }
 
     .board-note-more {
-      font-size: 8px;
+      font-size: 12px;
       margin-top: 1px;
     }
   }
@@ -981,7 +982,7 @@
   }
 
   .wall-photo-num {
-    font-size: 15px;
+    font-size: 22.5px;
     font-weight: 700;
     color: rgba(108, 92, 78, 0.45);
     text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
@@ -997,7 +998,7 @@
     align-items: center;
     justify-content: center;
     padding: 0 1px;
-    font-size: 8.5px;
+    font-size: 12.75px;
     letter-spacing: 0;
     text-align: center;
     color: #7d6c5e;
@@ -1070,7 +1071,7 @@
     background: linear-gradient(180deg, #f3dfc8 0%, #e2c5a4 100%);
     color: #7c5c3a;
     font-family: inherit;
-    font-size: 11.5px;
+    font-size: 17.25px;
     font-weight: 600;
     letter-spacing: 0.04em;
     cursor: pointer;
@@ -1267,8 +1268,8 @@
     right: 0;
     top: 19%;
     text-align: center;
-    font-family: "PingFang ShangShangQian", "Songti SC", "SimSun", "宋体", Georgia, serif;
-    font-size: clamp(13px, 2.2vw, 16px);
+    font-family: "WuShiSanBanKaiTi", "Songti SC", "SimSun", "宋体", Georgia, serif;
+    font-size: clamp(19.5px, 3.3vw, 24px);
     font-weight: 600;
     letter-spacing: 0.36em;
     text-indent: 0.36em;
@@ -1439,7 +1440,7 @@
     background: rgba(255, 253, 246, 0.72);
     color: #7a6a57;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 21px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -1579,7 +1580,7 @@
 
   .page-eyebrow {
     display: block;
-    font-size: 11px;
+    font-size: 16.5px;
     font-weight: 600;
     letter-spacing: 0.2em;
     text-indent: 0.2em;
@@ -1589,8 +1590,8 @@
   .page-date {
     display: block;
     margin: 2px 0 0;
-    font-family: "PingFang ShangShangQian", Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
-    font-size: clamp(52px, 15vw, 82px);
+    font-family: "WuShiSanBanKaiTi", Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+    font-size: clamp(78px, 22.5vw, 123px);
     font-weight: 600;
     line-height: 1;
     letter-spacing: 0.01em;
@@ -1627,7 +1628,7 @@
     background: transparent;
     color: #4c4237;
     font-family: inherit;
-    font-size: clamp(14px, 3.6vw, 16px);
+    font-size: clamp(21px, 5.4vw, 24px);
     line-height: 1.95;
     letter-spacing: 0.01em;
     resize: none;
@@ -1677,7 +1678,7 @@
     background: rgba(255, 253, 246, 0.85);
     color: #6f5f4c;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 21px;
     font-weight: 600;
     letter-spacing: 0.04em;
     cursor: pointer;
@@ -1708,7 +1709,7 @@
   }
 
   .nav-arrow {
-    font-size: 13px;
+    font-size: 19.5px;
     opacity: 0.7;
   }
 
@@ -1716,7 +1717,7 @@
   .status {
     min-height: 18px;
     margin: 0;
-    font-size: 12px;
+    font-size: 18px;
     letter-spacing: 0.03em;
     color: var(--ink-soft);
     text-align: center;
@@ -1732,7 +1733,7 @@
     max-width: var(--stage-w);
     margin: 0;
     padding: 0 4px;
-    font-size: 11.5px;
+    font-size: 17.25px;
     line-height: 1.7;
     letter-spacing: 0.02em;
     color: var(--ink-soft);
@@ -1757,7 +1758,7 @@
 
   .attachments-label {
     margin: 0 0 6px;
-    font-size: 11px;
+    font-size: 16.5px;
     font-weight: 600;
     letter-spacing: 0.14em;
     color: var(--ink-soft);
@@ -1784,7 +1785,7 @@
     border-radius: 999px;
     background: rgba(255, 253, 246, 0.82);
     color: #7a5a2e;
-    font-size: 12.5px;
+    font-size: 18.75px;
     line-height: 1.4;
     text-decoration: none;
     word-break: break-all;
@@ -1794,7 +1795,7 @@
   .attachment-link::before {
     content: "📎";
     flex: none;
-    font-size: 12px;
+    font-size: 18px;
     opacity: 0.8;
   }
 
@@ -2001,7 +2002,7 @@
     border-radius: 999px;
     background: rgba(120, 100, 85, 0.14);
     color: #8a7666;
-    font-size: 11.5px;
+    font-size: 17.25px;
     line-height: 1.6;
     text-align: center;
     letter-spacing: 0.02em;
@@ -2080,7 +2081,7 @@
     background: rgba(255, 255, 255, 0.1);
     color: #f3f5f9;
     font-family: inherit;
-    font-size: 17px;
+    font-size: 25.5px;
     line-height: 1;
     cursor: pointer;
     transition: background 0.15s ease;
@@ -2093,7 +2094,7 @@
   .chat-title {
     flex: 1;
     margin: 0;
-    font-size: 15px;
+    font-size: 22.5px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-align: center;
@@ -2109,7 +2110,7 @@
     background: linear-gradient(135deg, #ffb340 0%, #f59220 100%);
     color: #3a2405;
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 18.75px;
     font-weight: 700;
     letter-spacing: 0.04em;
     white-space: nowrap;
@@ -2181,7 +2182,7 @@
 
   .chat-name {
     padding-left: 4px;
-    font-size: 10.5px;
+    font-size: 15.75px;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: #8a95a5;
@@ -2205,7 +2206,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: 18px;
     font-weight: 700;
     color: #fff;
     background: linear-gradient(160deg, #8d9bb0 0%, #6f7d92 100%);
@@ -2220,7 +2221,7 @@
     max-width: 100%;
     padding: 9px 13px;
     border-radius: 14px;
-    font-size: 14px;
+    font-size: 21px;
     line-height: 1.6;
     letter-spacing: 0.01em;
     word-break: break-word;
@@ -2265,7 +2266,7 @@
     background: #ffffff;
     color: #23282f;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 21px;
     line-height: 1.4;
     outline: none;
     box-shadow: inset 0 0 0 1px rgba(120, 130, 145, 0.18);
@@ -2288,7 +2289,7 @@
     background: linear-gradient(160deg, #5b9bf8 0%, #3b7ce6 100%);
     color: #fff;
     font-family: inherit;
-    font-size: 13.5px;
+    font-size: 20.25px;
     font-weight: 600;
     letter-spacing: 0.04em;
     cursor: pointer;
@@ -3076,7 +3077,7 @@
     .day-chip {
       width: 36px;
       height: 36px;
-      font-size: 13px;
+      font-size: 19.5px;
     }
 
     .rings {
@@ -3107,7 +3108,7 @@
     .attachment-link {
       min-height: 44px;
       padding: 0 14px;
-      font-size: 13px;
+      font-size: 19.5px;
     }
 
     /* 窄屏：卡片高度跟着视口走，文本区在剩余空间内自适应 */
@@ -3119,7 +3120,7 @@
     .nav-btn {
       min-height: 46px;
       padding: 0 12px;
-      font-size: 13.5px;
+      font-size: 20.25px;
     }
 
     /* 窄屏：底部预留一条专用空白给手机部件，避免压住翻页按钮。
@@ -3179,11 +3180,11 @@
 
     /* 窄屏照片内部字号收小，把空间留给图片本体 */
     .wall-photo-num {
-      font-size: 12px;
+      font-size: 18px;
     }
 
     .wall-photo-day {
-      font-size: 7.5px;
+      font-size: 11.25px;
       padding: 2px 1px 3px;
     }
 
