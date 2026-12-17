@@ -3628,6 +3628,8 @@
     data: {
       // 相对 pages/ 目录：calendar.html 在 pages/ 下，所以回退一级到项目根
       url: '../data/diary.json',
+      // 博客视图的正文：同样来自 ../data/，与日历的日记互相独立
+      blogUrl: '../data/blog.json',
 
       // 附件链接的基准路径（JSON 里的路径是相对项目根写的 ./attachments/xxx）
       // 浏览时当前文档在 pages/ 下，需要补一层 ../
@@ -3766,9 +3768,10 @@
   let storageOK = true;
 
   // 静态数据源状态（仅日历视图使用）
-  let remoteDiary = {};        // 来自 data/diary.json 的正文
-  let remoteLoaded = false;    // 远端数据是否成功载入
-  let remoteError = '';        // 载入失败原因（用于页面内提示）
+  let remoteDiary = {};        // 来自 data/diary.json 的正文（日历视图）
+  let remoteBlog = {};         // 来自 data/blog.json 的正文（博客视图）
+  let remoteLoaded = false;    // 日历远端数据是否成功载入
+  let remoteError = '';        // 日历载入失败原因（用于页面内提示）
 
   VIEWS.calendar.stageEl.style.perspective = CONFIG.perspective + 'px';
   VIEWS.blog.stageEl.style.perspective = CONFIG.perspective + 'px';
@@ -3825,8 +3828,8 @@
 
   function textOf(day) {
     const key = String(day);
-    // 远端 JSON 只服务于日历视图；博客走自己的本地存储
-    const remote = activeViewName === 'calendar' ? remoteDiary[key] : undefined;
+    // 两个视图各读各的远端 JSON：日历 → diary.json，博客 → blog.json
+    const remote = activeViewName === 'calendar' ? remoteDiary[key] : remoteBlog[key];
     const draft = entries[key];
 
     const hasRemote = typeof remote === 'string' && remote !== '';
@@ -3968,6 +3971,40 @@
       });
   }
 
+  /* 博客视图的远端正文：读取 ../data/blog.json
+     —— 结构与 diary.json 相同（{ "1": "正文", ... }），但独立存放；
+        数据到达时若正在博客视图就立刻重画当前页，否则等切到博客时
+        ensureViewReady 里的 mountPage 会按 textOf 取到它。 */
+  function loadRemoteBlog() {
+    const url = CONFIG.data && CONFIG.data.blogUrl;
+    if (!url) return;
+    if (!window.fetch || location.protocol === 'file:') return;
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutMs = Number(CONFIG.data.timeout) || 8000;
+    const timer = controller ? window.setTimeout(function () { controller.abort(); }, timeoutMs) : 0;
+
+    fetch(url, { cache: 'no-cache', signal: controller ? controller.signal : undefined })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (json) {
+        remoteBlog = normalizeRemote(json);
+        // 数据可能晚于首次切换到达：只在当前正停在博客视图时重画
+        if (activeViewName === 'blog') {
+          applyRemoteDiary();
+          updateStatus('ready');
+        }
+      })
+      .catch(function (err) {
+        console.warn('[blog] 读取 ' + url + ' 失败（' + ((err && err.message) || '未知错误') + '），博客将只使用本机草稿。');
+      })
+      .then(function () {
+        if (timer) window.clearTimeout(timer);
+      });
+  }
+
   /* =====================================================================
    *  状态提示（全部在页面内展示，不用 alert）
    * ===================================================================== */
@@ -4002,7 +4039,7 @@
   function writeEntry(day, value) {
     const key = String(day);
     const text = String(value == null ? '' : value);
-    const remote = remoteDiary[key];
+    const remote = activeViewName === 'calendar' ? remoteDiary[key] : remoteBlog[key];
     const remoteText = typeof remote === 'string' ? remote : '';
     const sameAsRemote = text === remoteText;
 
@@ -6179,6 +6216,7 @@
 
   // 先渲染本地可见内容，再异步拉取远端数据
   loadRemoteDiary();
+  loadRemoteBlog();
 
   // 载入聊天记录与博客评论（失败时静默降级）
   loadConversationData();
