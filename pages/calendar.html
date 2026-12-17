@@ -507,7 +507,8 @@
     /* 毛毡墙紧贴页面顶端 */
     top: 0;
     width: min(80vw, 1120px);
-    height: clamp(300px, 50vh, 520px);
+    /* 板子加高，容纳放大约 30% 的照片（上沿仍贴着页顶） */
+    height: clamp(320px, 62vh, 580px);
     /* 水平居中：之前写成 min(-40vw, -560px)，在 781–1400px 宽的窗口里
        会和 80vw 的宽度不匹配 → 板子偏左、右边空一截。这里直接取板宽的一半。 */
     margin-left: calc(min(80vw, 1120px) / -2);
@@ -1109,6 +1110,18 @@
     filter:
       brightness(1.05)
       drop-shadow(12px 22px 24px rgba(66, 46, 28, 0.4));
+  }
+
+  /* 有照片墙时：合上的台历下移并缩小一点，
+     把板面整块让给放大的照片（台历仍然可点，用来重新翻开日记） */
+  @media (min-width: 781px) {
+    body.journal-closed.has-wall .closed-book {
+      top: 82%;
+      transform: translate(-50%, -50%) scale(0.78);
+    }
+    body.journal-closed.has-wall .closed-book:hover {
+      transform: translate(-50%, -50%) scale(0.82);
+    }
   }
 
   .closed-book:focus {
@@ -3096,8 +3109,8 @@
       top: 0;
       width: 94vw;
       margin-left: -47vw;
-      /* 窄屏给足高度，否则照片会被压缩得过小 */
-      height: clamp(300px, 52vh, 460px);
+      /* 窄屏也给足高度：照片放大 30% 后仍能完整排在板内 */
+      height: clamp(300px, 68vh, 600px);
       border-width: 7px;
       box-shadow:
         inset 0 0 0 2px rgba(255, 255, 255, 0.6),
@@ -3139,6 +3152,11 @@
 
     body.journal-closed .closed-book:hover {
       transform: translateX(-50%) scale(1);
+    }
+
+    /* 板子加高后，把台历再往下挪，别挡住照片墙 */
+    body.journal-closed.has-wall .closed-book {
+      bottom: 54px;
     }
 
 
@@ -5373,11 +5391,13 @@
 
     if (!wallData.length) {
       wallLayerEl.hidden = true;
+      document.body.classList.remove('has-wall');
       placeBoardNote();
       return;
     }
 
     wallLayerEl.hidden = false;
+    document.body.classList.add('has-wall');
 
     const board = document.createElement('div');
     board.className = 'photo-board';
@@ -5554,12 +5574,12 @@
     const photos = Array.prototype.slice.call(board.querySelectorAll('.wall-photo'));
     if (!photos.length) return;
 
-    // 9 张以上：用专门的「多图自适应网格」——按板子实际宽高枚举列数/行数，
-    // 取能放下全部照片的最大尺寸，并避开合上的台历（否则照片会被台历挡住）。
+    // 所有张数都走同一套自适应网格：按板子的实际宽高枚举列/行，
+    // 取能放下全部照片（且红色图钉都落在板内）的最大尺寸。
+    // 9 张以上不再用原来那套「7 列 × 4 行」的小格子。
     const total = Number(board.dataset.total) || photos.length;
+    let many = planManyBoardLayout(board, boardW, boardH, total);
     let w;
-    let many = null;
-    if (total >= 9) many = planManyBoardLayout(board, boardW, boardH, total);
     if (many) {
       photos.forEach(function (el, i) {
         const cell = many.cells[i];
@@ -5568,48 +5588,51 @@
         el.style.top = (cell.y / boardH * 100).toFixed(2) + '%';
       });
       w = many.w;
-    } else if (total <= 3) {
-      // 只有 2–3 张：再放大一点，单独占据板面
-      w = Math.round(boardW * 0.3);
-      w = Math.max(104, Math.min(280, w));
-    } else if (total <= 5) {
-      // 4–5 张：两行错落，单张可占板宽三成
-      w = Math.round(boardW * 0.27);
-      w = Math.max(96, Math.min(240, w));
-    } else if (total <= 8) {
-      w = Math.round(boardW * 0.175);
-      w = Math.max(64, Math.min(150, w));
     } else {
-      // 横向 7 列、纵向 4 行；照片宽高比约 1:1.28。
-      // 旋转 ±5° 后外接框会放大，先按格宽/格高给一个保守初值。
-      const cellW = boardW / 7.6;
-      const cellH = boardH / 4.4;
-      w = Math.floor(Math.min(cellW / 1.14, cellH / 1.42 / 1.30));
-      w = Math.max(22, Math.min(94, w));
+      // 极端兜底（正常视口不会走到）：均匀网格初始宽度，下面再按实测收缩
+      w = Math.max(40, Math.floor((boardW - 32) / (Math.ceil(Math.sqrt(total)) * 1.13)));
     }
 
-    // 实测外接框：不同视口下板子宽高比差异很大，光靠推算不够，
-    // 发现重叠就整体缩一档（细一点的步长，最多 18 档）。
-    for (let pass = 0; pass < 18; pass += 1) {
+    // 实测校验：外接框之间不重叠；整张照片 + 红色图钉都必须在板内。
+    // 推算和真实渲染有零点几像素误差，冲突或越界就整体缩一档再测。
+    const boardRect = board.getBoundingClientRect();
+    const EPS = 1.5;
+    for (let pass = 0; pass < 26; pass += 1) {
       for (let i = 0; i < photos.length; i += 1) {
         photos[i].style.width = w + 'px';
       }
 
       const rects = photos.map(function (el) { return el.getBoundingClientRect(); });
-      let clash = false;
-      for (let i = 0; i < rects.length && !clash; i += 1) {
+      const pins = photos.map(function (el) { return el.querySelector('.wall-photo-pin'); }).filter(Boolean)
+        .map(function (el) { return el.getBoundingClientRect(); });
+      let bad = false;
+
+      for (let i = 0; i < rects.length && !bad; i += 1) {
+        const a = rects[i];
+        if (a.left < boardRect.left - EPS || a.right > boardRect.right + EPS ||
+            a.top < boardRect.top - EPS || a.bottom > boardRect.bottom + EPS) {
+          bad = true;
+          break;
+        }
         for (let j = i + 1; j < rects.length; j += 1) {
-          const a = rects[i];
           const b = rects[j];
           if (!(a.right <= b.left || a.left >= b.right ||
                 a.bottom <= b.top || a.top >= b.bottom)) {
-            clash = true;
+            bad = true;
             break;
           }
         }
       }
+      // 红色图钉（含倾斜后的外接框）必须在板内
+      for (let i = 0; i < pins.length && !bad; i += 1) {
+        const p = pins[i];
+        if (p.left < boardRect.left - EPS || p.right > boardRect.right + EPS ||
+            p.top < boardRect.top - EPS || p.bottom > boardRect.bottom + EPS) {
+          bad = true;
+        }
+      }
 
-      if (!clash) return;
+      if (!bad) return;
       w = Math.floor(w * 0.95);
       if (w < 18) return;
     }
@@ -5621,30 +5644,33 @@
    *     枚举列数、行数，算出「能放下全部照片的最大宽度」；
    *     把每张照片旋转/缩放后的外接框当格子，格子之间留间距 → 不互相遮挡；
    *     合上的台历占据的格子直接跳过（照片不被台历盖住）。
+   *     顶部多留 14px：给旋转后伸出的红色图钉留位置（图钉必须还在板内）。
    * ------------------------------------------------------------------- */
   function planManyBoardLayout(board, boardW, boardH, total) {
     const obs = getBoardObstacle(board, boardW, boardH);
     const BW = 1.127;     // 旋转 ±5° + scale 1.02 后，拍立得外接框宽 / 照片宽（竖版最大）
     const BH = 1.359;     // 同上，高 / 宽
-    const mx = Math.max(8, Math.round(boardW * 0.025));
-    const my = Math.max(8, Math.round(boardH * 0.035));
-    const gap = Math.max(6, Math.round(boardW * 0.012));
+    const mx = Math.max(8, Math.round(boardW * 0.02));
+    const padB = Math.max(8, Math.round(boardH * 0.02));
+    const padT = padB + 14;          // 多留一点给红色图钉
+    const gap = Math.max(6, Math.round(boardW * 0.008));
+    const cap = Math.max(140, Math.min(360, Math.round(boardW * 0.34)));
     let best = null;
 
-    for (let cols = 1; cols <= Math.min(total, 10); cols += 1) {
+    for (let cols = 1; cols <= Math.min(total, 12); cols += 1) {
       const rows = Math.ceil(total / cols);
       const wByW = (boardW - 2 * mx - (cols - 1) * gap) / (cols * BW);
-      const wByH = (boardH - 2 * my - (rows - 1) * gap) / (rows * BH);
+      const wByH = (boardH - padT - padB - (rows - 1) * gap) / (rows * BH);
       let w = Math.floor(Math.min(wByW, wByH));
       if (w < 28) continue;
-      w = Math.min(w, 200);
+      w = Math.min(w, cap);
 
       const bw = w * BW;
       const bh = w * BH;
       const x0 = mx + bw / 2;
-      const y0 = my + bh / 2;
+      const y0 = padT + bh / 2;
       const stepX = cols > 1 ? (boardW - 2 * mx - bw) / (cols - 1) : 0;
-      const stepY = rows > 1 ? (boardH - 2 * my - bh) / (rows - 1) : 0;
+      const stepY = rows > 1 ? (boardH - padT - padB - bh) / (rows - 1) : 0;
 
       const cells = [];
       for (let r = 0; r < rows; r += 1) {
@@ -5652,6 +5678,8 @@
           const cx = cols > 1 ? x0 + c * stepX : boardW / 2;
           const cy = rows > 1 ? y0 + r * stepY : boardH / 2;
           const box = { l: cx - bw / 2, r: cx + bw / 2, t: cy - bh / 2, b: cy + bh / 2 };
+          // 不允许超出板面（含图钉的顶部留白已通过 padT 处理）
+          if (box.l < 0 || box.r > boardW || box.t < 0 || box.b > boardH) continue;
           if (obs && !(box.r <= obs.l || box.l >= obs.r || box.b <= obs.t || box.t >= obs.b)) continue;
           cells.push({ x: cx, y: cy });
         }
