@@ -3956,8 +3956,11 @@
         remoteLoaded = true;
         remoteError = '';
         updateDataSourceNote('remote');
-        applyRemoteDiary();
-        updateStatus('ready');
+        // 只有当前停在日历视图时才重画；否则会把博客的页面按日历的数据重画坏
+        if (activeViewName === 'calendar') {
+          applyRemoteDiary();
+          updateStatus('ready');
+        }
       })
       .catch(function (err) {
         remoteError = (err && err.name === 'AbortError') ? '请求超时' : ((err && err.message) || '未知错误');
@@ -4088,7 +4091,9 @@
   }
 
   function flushSave() {
-    if (activeJournal) {
+    // 只有用户在本页真正输入过才落盘：
+    // 远端正文尚未到达时页面是空的，这时翻页/切视图不能把空白当作用户清空
+    if (activeJournal && activeJournal.dataset.dirty === '1') {
       writeEntry(currentDay, activeJournal.value);
     }
     window.clearTimeout(saveTimer);
@@ -4654,11 +4659,14 @@
 
     const journal = page.querySelector('.journal');
     journal.value = value;
+    // 只有用户真正改过（input）才允许自动保存，避免远端数据还没到时把空白写成本地覆盖
+    journal.dataset.dirty = '0';
 
     // 初次渲染附件区
     renderAttachments(page, value);
 
     journal.addEventListener('input', function () {
+      journal.dataset.dirty = '1';
       writeEntry(day, journal.value);
       updateStatus('typing');
       scheduleSave();
