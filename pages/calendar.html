@@ -5049,6 +5049,66 @@
     blueRose: '蓝玫瑰'
   };
 
+  /* 每张照片的人脸视觉中心（0–1，object-position 百分比）：YuNet 人脸检测结果；
+     旧照片墙没有存 fx/fy 时按 photoId 查这里，仍以人脸为准 */
+  const PHOTO_FOCUS = {
+    l01: [0.500, 0.000],
+    l02: [0.500, 0.500],
+    l03: [0.500, 0.000],
+    l04: [0.500, 0.000],
+    l05: [0.418, 0.500],
+    l06: [0.000, 0.500],
+    l07: [0.011, 0.500],
+    l08: [0.440, 0.500],
+    l09: [0.500, 0.500],
+    d01: [0.500, 0.500],
+    d02: [0.500, 0.500],
+    d03: [0.500, 0.500],
+    d04: [0.500, 0.500],
+    d05: [0.500, 0.500],
+    d06: [0.500, 0.500],
+    d07: [0.500, 0.500],
+    d08: [0.500, 0.500],
+    d09: [0.500, 1.000],
+    d10: [0.500, 0.500],
+    d11: [0.500, 0.500],
+    d12: [0.500, 0.500],
+    d13: [0.500, 0.500],
+    d14: [0.500, 0.500],
+    d15: [0.500, 0.500],
+    d16: [0.500, 0.500],
+    d17: [0.500, 0.000],
+    d18: [0.500, 0.500],
+    i01: [0.529, 0.500],
+    i02: [0.500, 0.000],
+    i03: [0.500, 0.000],
+    i04: [0.500, 0.000],
+    i05: [0.000, 0.500],
+    i06: [1.000, 0.500],
+    i07: [0.500, 0.000],
+    i08: [1.000, 0.500],
+    m01: [0.500, 0.000],
+    m02: [0.500, 0.000],
+    m03: [0.500, 0.000],
+    m04: [0.500, 0.000],
+    m05: [0.471, 0.500],
+    m06: [0.703, 0.500],
+    m07: [0.500, 0.000],
+    m08: [0.035, 0.500],
+    m09: [0.500, 0.000],
+    m10: [0.727, 0.500],
+    p01: [0.500, 0.000],
+    p02: [0.500, 0.000],
+    p03: [0.500, 0.000],
+    p04: [0.500, 0.000],
+    p05: [0.529, 0.500],
+    p06: [0.500, 0.000],
+    p07: [0.500, 0.000],
+    p08: [0.500, 0.000],
+    p09: [0.500, 0.500],
+    p10: [0.000, 0.500]
+  };
+
   const FALLEN_KEY = 'fallen-petals';
   let wallData = [];
 
@@ -5082,7 +5142,10 @@
         ? item.photo : '';
       const photoId = typeof item.photoId === 'string' ? item.photoId : '';
       const uid = typeof item.uid === 'string' ? item.uid : '';
-      clean.push({ day: day, flower: flower, orientation: orientation, photo: photo, photoId: photoId, uid: uid });
+      // 人脸焦点：新数据由占卜页一起存下来；旧数据没有 → null，makeWallPhoto 里查 PHOTO_FOCUS
+      const fxN = Number(item.fx), fyN = Number(item.fy);
+      const hasFocus = item.fx != null && item.fy != null && Number.isFinite(fxN) && Number.isFinite(fyN) && fxN >= 0 && fxN <= 1 && fyN >= 0 && fyN <= 1;
+      clean.push({ day: day, flower: flower, orientation: orientation, photo: photo, photoId: photoId, uid: uid, fx: hasFocus ? fxN : null, fy: hasFocus ? fyN : null });
     });
 
     // 去重 + 排序
@@ -5875,11 +5938,25 @@
     el.style.zIndex = el.dataset.z || '1';
     // 宽度在 renderWall 里等板子挂进 DOM 后再统一套（那时才量得到真实尺寸）
 
+    // 人脸视觉中心：优先用存下来的 fx/fy；没有就按 photoId / 文件名查 PHOTO_FOCUS；再没有才居中
+    let fx = item.fx, fy = item.fy;
+    if (typeof fx !== 'number' || typeof fy !== 'number') {
+      let fallback = null;
+      if (item.photoId && PHOTO_FOCUS[item.photoId]) fallback = PHOTO_FOCUS[item.photoId];
+      else if (item.photo) {
+        const stem = (item.photo.split('/').pop() || '').replace(/\.[^.]+$/, '');
+        if (PHOTO_FOCUS[stem]) fallback = PHOTO_FOCUS[stem];
+      }
+      fx = fallback ? fallback[0] : 0.5;
+      fy = fallback ? fallback[1] : 0.5;
+    }
+    const focusStyle = 'object-position:' + (fx * 100).toFixed(1) + '% ' + (fy * 100).toFixed(1) + '%';
+
     el.innerHTML =
       '<span class="wall-photo-pin" aria-hidden="true"></span>' +
       '<span class="wall-photo-img" aria-hidden="true">' +
         (item.photo
-          ? '<img class="wall-photo-pic" src="' + item.photo + '" alt="" loading="lazy" decoding="async" draggable="false">'
+          ? '<img class="wall-photo-pic" src="' + item.photo + '" alt="" loading="lazy" decoding="async" draggable="false" style="' + focusStyle + '">'
           : '<span class="wall-photo-num">' + item.day + '</span>') +
       '</span>' +
       '<span class="wall-photo-day">Day ' + item.day + '</span>';
