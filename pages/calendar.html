@@ -504,11 +504,13 @@
   .photo-board {
     position: absolute;
     left: 50%;
-    /* 挂在画面中上部，正好覆盖原蓝白色块的位置 */
-    top: clamp(54px, 8vh, 96px);
+    /* 毛毡墙紧贴页面顶端 */
+    top: 0;
     width: min(80vw, 1120px);
     height: clamp(300px, 50vh, 520px);
-    margin-left: min(-40vw, -560px);
+    /* 水平居中：之前写成 min(-40vw, -560px)，在 781–1400px 宽的窗口里
+       会和 80vw 的宽度不匹配 → 板子偏左、右边空一截。这里直接取板宽的一半。 */
+    margin-left: calc(min(80vw, 1120px) / -2);
     /* 轻微空间倾斜：桌面上挂着的一块板 */
     transform: perspective(1000px) rotateY(-2deg) rotateX(2deg);
     transform-style: preserve-3d;
@@ -3091,7 +3093,7 @@
 
     /* 线索板在窄屏占满宽度、压扁高度 */
     .photo-board {
-      top: 52px;
+      top: 0;
       width: 94vw;
       margin-left: -47vw;
       /* 窄屏给足高度，否则照片会被压缩得过小 */
@@ -5552,10 +5554,21 @@
     const photos = Array.prototype.slice.call(board.querySelectorAll('.wall-photo'));
     if (!photos.length) return;
 
-    // 少量照片（2–5 张）要做"大尺寸拍立得"，不受网格尺寸约束
+    // 9 张以上：用专门的「多图自适应网格」——按板子实际宽高枚举列数/行数，
+    // 取能放下全部照片的最大尺寸，并避开合上的台历（否则照片会被台历挡住）。
     const total = Number(board.dataset.total) || photos.length;
     let w;
-    if (total <= 3) {
+    let many = null;
+    if (total >= 9) many = planManyBoardLayout(board, boardW, boardH, total);
+    if (many) {
+      photos.forEach(function (el, i) {
+        const cell = many.cells[i];
+        if (!cell) return;
+        el.style.left = (cell.x / boardW * 100).toFixed(2) + '%';
+        el.style.top = (cell.y / boardH * 100).toFixed(2) + '%';
+      });
+      w = many.w;
+    } else if (total <= 3) {
       // 只有 2–3 张：再放大一点，单独占据板面
       w = Math.round(boardW * 0.3);
       w = Math.max(104, Math.min(280, w));
@@ -5576,8 +5589,8 @@
     }
 
     // 实测外接框：不同视口下板子宽高比差异很大，光靠推算不够，
-    // 发现重叠就整体缩一档，最多缩 6 档。
-    for (let pass = 0; pass < 6; pass += 1) {
+    // 发现重叠就整体缩一档（细一点的步长，最多 18 档）。
+    for (let pass = 0; pass < 18; pass += 1) {
       for (let i = 0; i < photos.length; i += 1) {
         photos[i].style.width = w + 'px';
       }
@@ -5597,9 +5610,108 @@
       }
 
       if (!clash) return;
-      w = Math.floor(w * 0.9);
+      w = Math.floor(w * 0.95);
       if (w < 18) return;
     }
+  }
+
+  /* ---------------------------------------------------------------------
+   *  9 张以上照片的板面布局
+   *  —— 板面宽高比随视口变化很大（桌面是横长条，手机接近方块）。
+   *     枚举列数、行数，算出「能放下全部照片的最大宽度」；
+   *     把每张照片旋转/缩放后的外接框当格子，格子之间留间距 → 不互相遮挡；
+   *     合上的台历占据的格子直接跳过（照片不被台历盖住）。
+   * ------------------------------------------------------------------- */
+  function planManyBoardLayout(board, boardW, boardH, total) {
+    const obs = getBoardObstacle(board, boardW, boardH);
+    const BW = 1.127;     // 旋转 ±5° + scale 1.02 后，拍立得外接框宽 / 照片宽（竖版最大）
+    const BH = 1.359;     // 同上，高 / 宽
+    const mx = Math.max(8, Math.round(boardW * 0.025));
+    const my = Math.max(8, Math.round(boardH * 0.035));
+    const gap = Math.max(6, Math.round(boardW * 0.012));
+    let best = null;
+
+    for (let cols = 1; cols <= Math.min(total, 10); cols += 1) {
+      const rows = Math.ceil(total / cols);
+      const wByW = (boardW - 2 * mx - (cols - 1) * gap) / (cols * BW);
+      const wByH = (boardH - 2 * my - (rows - 1) * gap) / (rows * BH);
+      let w = Math.floor(Math.min(wByW, wByH));
+      if (w < 28) continue;
+      w = Math.min(w, 200);
+
+      const bw = w * BW;
+      const bh = w * BH;
+      const x0 = mx + bw / 2;
+      const y0 = my + bh / 2;
+      const stepX = cols > 1 ? (boardW - 2 * mx - bw) / (cols - 1) : 0;
+      const stepY = rows > 1 ? (boardH - 2 * my - bh) / (rows - 1) : 0;
+
+      const cells = [];
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const cx = cols > 1 ? x0 + c * stepX : boardW / 2;
+          const cy = rows > 1 ? y0 + r * stepY : boardH / 2;
+          const box = { l: cx - bw / 2, r: cx + bw / 2, t: cy - bh / 2, b: cy + bh / 2 };
+          if (obs && !(box.r <= obs.l || box.l >= obs.r || box.b <= obs.t || box.t >= obs.b)) continue;
+          cells.push({ x: cx, y: cy });
+        }
+      }
+      if (cells.length < total) continue;
+      if (!best || w > best.w) best = { w: w, cells: pickSpreadWallCells(cells, total) };
+    }
+    return best;
+  }
+
+  // 合上的台历在板面坐标系里的矩形（相对板子内容区，含一点安全边距）
+  function getBoardObstacle(board, boardW, boardH) {
+    const cb = closedBookEl;
+    if (!cb || cb.hidden || !cb.offsetWidth) return null;
+    const br = board.getBoundingClientRect();
+    const cr = cb.getBoundingClientRect();
+    if (!br.width || !br.height) return null;
+    const sx = boardW / br.width;
+    const sy = boardH / br.height;
+    const pad = 10;
+    return {
+      l: (cr.left - br.left) * sx - pad,
+      r: (cr.right - br.left) * sx + pad,
+      t: (cr.top - br.top) * sy - pad,
+      b: (cr.bottom - br.top) * sy + pad
+    };
+  }
+
+  // 最远点采样：从所有可用格子里挑出 total 个，尽量均匀散开（不扎堆）
+  function pickSpreadWallCells(cells, total) {
+    if (total >= cells.length) return cells.slice();
+    const chosen = [];
+    const used = {};
+    let first = 0;
+    let bestKey = Infinity;
+    for (let i = 0; i < cells.length; i += 1) {
+      const key = cells[i].y * 2 + cells[i].x;
+      if (key < bestKey) { bestKey = key; first = i; }
+    }
+    used[first] = true;
+    chosen.push(cells[first]);
+    while (chosen.length < total) {
+      let bi = -1;
+      let bestMin = -1;
+      for (let i = 0; i < cells.length; i += 1) {
+        if (used[i]) continue;
+        let minD = Infinity;
+        for (let j = 0; j < chosen.length; j += 1) {
+          const dx = cells[i].x - chosen[j].x;
+          const dy = cells[i].y - chosen[j].y;
+          const d = dx * dx + dy * dy;
+          if (d < minD) minD = d;
+        }
+        if (minD > bestMin) { bestMin = minD; bi = i; }
+      }
+      if (bi < 0) break;
+      used[bi] = true;
+      chosen.push(cells[bi]);
+    }
+    return chosen;
   }
 
   // 造一张钉在线索板上的拍立得

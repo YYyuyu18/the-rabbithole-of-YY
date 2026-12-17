@@ -213,8 +213,10 @@
         彼此轻微重叠，用红色毛线相连。
      层级：背景壁纸(0) < 照片墙(1) < 花朵所在的页面(2) < 掉落花瓣(5)
      ===================================================================== */
+  /* 散布时它随 .scene 走（照片多时整页会变长 → 可滚动查看）；
+     画廊态再切回 fixed 铺满视口。 */
   .photo-stage {
-    position: fixed;
+    position: absolute;
     inset: 0;
     z-index: 1;
     overflow: hidden;
@@ -466,6 +468,9 @@
 
   /* ===== 画廊态：照片汇聚到屏幕中央 ===== */
   .photo-stage.is-gallery {
+    position: fixed;
+    inset: 0;
+    height: auto;
     z-index: 6;                 /* 高于花朵与结果面板，方便仔细查看 */
     /* 容器本身必须透传：否则整屏的 .photo-wall 会吞掉下方
        「↓ 拉远看看」按钮和「再占一次」的点击；只有照片本身可点 */
@@ -1042,8 +1047,8 @@
     photos: {
       // 照片宽度：随视口缩放
       width: 'clamp(180px, 20vw, 260px)',
-      // 随机倾角范围（度）
-      tiltRange: 8,
+      // 随机倾角范围（度）：比原来的 8° 更大，照片看起来更随意
+      tiltRange: 13,
       // 照片墙的可用区域：占视口上方的比例（下方留给花朵）
       wallTop: 0.02,
       wallBottom: 0.94,
@@ -1269,6 +1274,7 @@
    *  运行状态
    * ===================================================================== */
   let droppedCount = 0;
+  let scatterPageMode = false;   // 照片太多、绕不开花朵时：整页变长，照片排到花朵下方（可滚动）
   let totalPetals = 0;      // 本轮花瓣总数：开局固定，不受掉落出 DOM 影响
   let captionTimer = 0;
   let captionLeaveTimer = 0;
@@ -1783,56 +1789,192 @@
     };
   }
 
-  /* ---- 散布算法 ----
-   * 把墙面按「照片（旋转后）外接矩形」切成网格，每张照片落在自己的格子里，
-   * 再在格子剩余空白里做小幅随机偏移。
-   * 关键点：
-   *   1) 抖动存成 -1~1 的比例，每次布局乘以当前可用余量 → 窗口/数量变化时不会乱跳；
-   *   2) 最后再夹一次边界，保证照片（含旋转）永远不出视口。
+  /* ---- 散布算法（v2）----
+   * 照片要围在花朵四周，而且彼此不压、不遮花：
+   *   1) 先用「围绕花朵」的网格：以花朵矩形为障碍，格子与花朵留出安全距离；
+   *      从大尺寸往小试，找到能放下 count 张的最大照片宽度；
+   *   2) 放不下时（手机窄屏的 3 张以上基本都属于这种）：
+   *      把花朵顶到标题下方，照片排到花朵下方，页面变长，可上下滚动查看；
+   *   3) 网格格子之间按「旋转后的外接框 + 间距」计算，保证不相互遮挡；
+   *   4) 倾斜角由 PHOTO.tiltRange 控制（13°），比原来更活泼。
    */
-  function scatterSlot(index, count, rect) {
-    const pw = rect.photoW;
-    const ph = rect.photoH;
+  function petalFlowerRectDoc() {
+    const fl = document.querySelector('.flower');
+    if (!fl) return null;
+    const r = fl.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return {
+      left: r.left + (window.scrollX || 0),
+      top: r.top + (window.scrollY || 0),
+      right: r.right + (window.scrollX || 0),
+      bottom: r.bottom + (window.scrollY || 0)
+    };
+  }
 
-    // 列数：按旋转后宽度计，允许相邻照片轻微重叠
-    const fitCols = Math.max(1, Math.floor(rect.w / (pw * 1.0)));
-    const cols = Math.min(count, fitCols);
-    const rows = Math.max(1, Math.ceil(count / cols));
-
-    const cellW = rect.w / cols;
-    const cellH = rect.h / rows;
-
-    const col = index % cols;
-    const row = Math.floor(index / cols);
-
-    const cellCx = rect.x + cellW * (col + 0.5);
-    const cellCy = rect.y + cellH * (row + 0.5);
-
-    // 格子比照片富余的部分（可能为负 → 允许轻微重叠）
-    const slackX = Math.max(0, (cellW - pw) / 2);
-    const slackY = Math.max(0, (cellH - ph) / 2);
-
-    // 抖动比例（-1~1），第一次定下后一直复用
-    const el = photoEls[index];
-    if (el && el.dataset.jx === undefined) {
-      el.dataset.jx = String((Math.random() * 2 - 1).toFixed(3));
-      el.dataset.jy = String((Math.random() * 2 - 1).toFixed(3));
+  // 最远点采样：每次挑「离已选格子最远」的一个 → 当前数量下尽量展开、不扎堆
+  function pickScatterCells(cells, count) {
+    if (count >= cells.length) return cells.slice();
+    const vw = window.innerWidth;
+    const chosen = [];
+    const used = {};
+    let first = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < cells.length; i += 1) {
+      const d = Math.abs(cells[i].cx - vw / 2) * 2 + Math.max(0, cells[i].cy);
+      if (d < bestD) { bestD = d; first = i; }
     }
-    const fx = el ? Number(el.dataset.jx) || 0 : 0;
-    const fy = el ? Number(el.dataset.jy) || 0 : 0;
+    chosen.push(cells[first]);
+    used[first] = true;
+    while (chosen.length < count) {
+      let best = -1;
+      let bestMin = -1;
+      for (let i = 0; i < cells.length; i += 1) {
+        if (used[i]) continue;
+        let minD = Infinity;
+        for (let j = 0; j < chosen.length; j += 1) {
+          const dx = cells[i].cx - chosen[j].cx;
+          const dy = cells[i].cy - chosen[j].cy;
+          const d = dx * dx + dy * dy;
+          if (d < minD) minD = d;
+        }
+        if (minD > bestMin) { bestMin = minD; best = i; }
+      }
+      if (best < 0) break;
+      used[best] = true;
+      chosen.push(cells[best]);
+    }
+    return chosen;
+  }
 
-    let cx = cellCx + fx * slackX;
-    let cy = cellCy + fy * slackY;
+  // 方案 A：照片围在花朵四周（整个视口内），返回 { w, cells, docHeight: 0 } 或 null
+  function planViewportScatter(count) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const sy = window.scrollY || 0;
+    const header = document.querySelector('.site-header');
+    const f = petalFlowerRectDoc();
+    if (!header || !f) return null;
 
-    // 最终夹边界：把「旋转后的半宽/半高」当半径
-    const minX = rect.x + pw / 2;
-    const maxX = rect.x + rect.w - pw / 2;
-    const minY = rect.y + ph / 2;
-    const maxY = rect.y + rect.h - ph / 2;
-    cx = Math.max(minX, Math.min(cx, maxX));
-    cy = Math.max(minY, Math.min(cy, maxY));
+    const headerBottom = header.getBoundingClientRect().bottom + sy;
+    const rad = ((Number(PHOTO.tiltRange) || 8) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const marginX = Math.max(12, Math.round(vw * 0.016));
+    const areaTop = Math.ceil(headerBottom + 10);
+    const areaBottom = sy + vh - 10;
+    const clear = 18;                    // 照片外接框与花朵之间的安全距离
+    const maxW = Math.min(260, Math.max(180, vw * 0.2));
+    const minW = 92;
 
-    return { cx: cx, cy: cy };
+    for (let w = Math.round(maxW); w >= minW; w -= 2) {
+      // 保守外接框：按竖版（更高）和最大倾角计算
+      const bw = w * cos + w * 1.25 * sin;
+      const bh = w * sin + w * 1.25 * cos;
+      const gap = Math.max(10, Math.round(w * 0.085));
+      const cols = Math.floor((vw - marginX * 2 + gap) / (bw + gap));
+      const rows = Math.floor((areaBottom - areaTop + gap) / (bh + gap));
+      if (cols < 1 || rows < 1) continue;
+
+      const gridW = cols * bw + (cols - 1) * gap;
+      const gridH = rows * bh + (rows - 1) * gap;
+      const startX = (vw - gridW) / 2;
+      const startY = areaTop + Math.max(0, (areaBottom - areaTop - gridH) / 2);
+
+      const cells = [];
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const cx = startX + c * (bw + gap) + bw / 2;
+          const cy = startY + r * (bh + gap) + bh / 2;
+          const l = cx - bw / 2;
+          const rr = cx + bw / 2;
+          const t = cy - bh / 2;
+          const bb = cy + bh / 2;
+          // 与花朵的外接框不相交（含安全距离）才算可用
+          if (rr <= f.left - clear || l >= f.right + clear || bb <= f.top - clear || t >= f.bottom + clear) {
+            cells.push({ cx: cx, cy: cy });
+          }
+        }
+      }
+      if (cells.length >= count) {
+        return { w: w, cells: pickScatterCells(cells, count), docHeight: 0 };
+      }
+    }
+    return null;
+  }
+
+  // 方案 B（窄屏照片多时）：花朵留在标题下，照片从花朵下方开始排成网格，页面纵向滚动
+  function planPageScatter(count) {
+    const vw = window.innerWidth;
+    const f = petalFlowerRectDoc();
+    if (!f) return null;
+
+    const rad = ((Number(PHOTO.tiltRange) || 8) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const marginX = vw < 480 ? 12 : 20;
+    const gap = 14;
+    const cols = vw >= 680 ? 3 : (vw >= 300 ? 2 : 1);
+    const availW = vw - marginX * 2 - (cols - 1) * gap;
+    let w = Math.floor(availW / (cols * (cos + 1.25 * sin)));
+    w = Math.max(56, Math.min(w, 220));
+
+    const bw = w * cos + w * 1.25 * sin;
+    const bh = w * sin + w * 1.25 * cos;
+    const rows = Math.ceil(count / cols);
+    const startY = Math.round(f.bottom + 26);
+    const cells = [];
+    for (let r = 0; r < rows; r += 1) {
+      const nRow = Math.min(cols, count - r * cols);
+      const rowW = nRow * bw + (nRow - 1) * gap;
+      const x0 = (vw - rowW) / 2;
+      for (let i = 0; i < nRow; i += 1) {
+        cells.push({
+          cx: x0 + i * (bw + gap) + bw / 2,
+          cy: startY + r * (bh + gap) + bh / 2
+        });
+      }
+    }
+    const bottom = startY + rows * bh + (rows - 1) * gap;
+    return { w: w, cells: cells, docHeight: Math.ceil(bottom + 44) };
+  }
+
+  function applyScatterPlan(plan) {
+    const list = photoEls.filter(Boolean);
+    list.forEach(function (el, i) {
+      const cell = plan.cells[i];
+      if (!cell) return;
+      el.style.width = plan.w + 'px';
+      // 读实际渲染宽高（已设 width，等布局给出高度），用于负 margin 居中
+      const ownW = el.offsetWidth || plan.w;
+      const ownH = el.offsetHeight || photoHeight(ownW, el.dataset.orientation);
+      el.style.marginLeft = Math.round(-ownW / 2) + 'px';
+      el.style.marginTop = Math.round(-ownH / 2) + 'px';
+      el.style.left = Math.round(cell.cx) + 'px';
+      el.style.top = Math.round(cell.cy) + 'px';
+    });
+  }
+
+  // 按当前数量重新散布所有照片
+  function scatterAll() {
+    const list = photoEls.filter(Boolean);
+    const count = list.length;
+    if (!count) return;
+
+    let plan = null;
+    if (!scatterPageMode) plan = planViewportScatter(count);
+    if (!plan) {
+      if (!scatterPageMode) {
+        // 进入「整页」模式：让花朵回到标题下方，给照片腾出下方整块空间
+        scatterPageMode = true;
+        document.documentElement.style.setProperty('--photo-band', '0px');
+      }
+      plan = planPageScatter(count);
+    }
+    if (!plan) return;
+
+    if (sceneEl) sceneEl.style.minHeight = plan.docHeight ? (plan.docHeight + 'px') : '';
+    applyScatterPlan(plan);
+    drawYarn();
   }
 
   function buildPhotoEl(day, shot) {
@@ -1876,29 +2018,6 @@
     return a;
   }
 
-  // 按当前数量重新散布所有照片
-  function scatterAll() {
-    const list = photoEls.filter(Boolean);
-    const count = list.length;
-    if (!count) return;
-    const rect = wallRect(count);
-
-    // 关键：按「索引」排列，不按天数，保证视觉分布稳定
-    list.forEach(function (el, i) {
-      const pos = scatterSlot(i, count, rect);
-      // left/top 用负 margin 换算成「中心点」定位，便于散布算法思考。
-      // margin 取实际渲染宽度（不是旋转后的），否则会整体偏移。
-      const ownW = el.offsetWidth || rect.rawW || rect.photoW;
-      const ownH = el.offsetHeight || photoHeight(ownW, el.dataset.orientation);
-      el.style.marginLeft = Math.round(-ownW / 2) + 'px';
-      el.style.marginTop = Math.round(-ownH / 2) + 'px';
-      el.style.left = Math.round(pos.cx) + 'px';
-      el.style.top = Math.round(pos.cy) + 'px';
-    });
-
-    drawYarn();
-  }
-
   /* ---- 红色毛线：把相邻照片连起来 ---- */
   function drawYarn() {
     if (!PHOTO.yarn) return;
@@ -1919,17 +2038,18 @@
       wall.insertBefore(svg, wall.firstChild);
     }
 
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    svg.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
+    const wr = wall.getBoundingClientRect();
+    const wallW = Math.max(1, Math.round(wr.width));
+    const wallH = Math.max(1, Math.round(wr.height));
+    svg.setAttribute('viewBox', '0 0 ' + wallW + ' ' + wallH);
     svg.setAttribute('preserveAspectRatio', 'none');
 
-    // 取每张照片的「针尖」位置作为连线点
+    // 取每张照片的「针尖」位置作为连线点（换算成相对毛毡墙的坐标，滚动时也准）
     let d = '';
     list.forEach(function (el, i) {
       const r = el.getBoundingClientRect();
-      const px = r.left + r.width / 2;
-      const py = r.top + 14;
+      const px = r.left - wr.left + r.width / 2;
+      const py = r.top - wr.top + 14;
       d += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ' ' + py.toFixed(1) + ' ';
     });
 
@@ -2008,6 +2128,8 @@
   function clearPhotos() {
     photoEls = [];
     galleryOpen = false;
+    scatterPageMode = false;
+    if (sceneEl) sceneEl.style.minHeight = '';
     if (!photoStageEl) return;
     photoStageEl.classList.remove('is-gallery');
 
@@ -2090,6 +2212,9 @@
     photoStageEl.classList.add('is-gallery');
     // 结果面板沉到底部，把中央区域让给照片
     document.body.classList.add('is-gallery');
+    // 之前可能处于「整页滚动」模式：收掉加长的高度、回到顶部，再用 fixed 画廊网格
+    if (sceneEl) sceneEl.style.minHeight = '';
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
     relayoutGallery(true);
   }
 
@@ -2449,6 +2574,8 @@
     if (hintEl) hintEl.hidden = false;
 
     buildFlower();
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+    placeWall();
 
     const firstPetal = petalsEl.querySelector('.petal');
     if (firstPetal) firstPetal.focus({ preventScroll: true });
@@ -2474,6 +2601,10 @@
   // 照片墙与花朵的位置协调
   // —— 照片墙铺满视口上方，花朵落在下方前景，两者靠 CSS 的 --photo-band 分开
   function placeWall() {
+    if (scatterPageMode) {
+      document.documentElement.style.setProperty('--photo-band', '0px');
+      return;
+    }
     const rect = wallRect();
     const pageEl = document.querySelector('.page');
     const header = document.querySelector('.site-header');
@@ -2499,13 +2630,16 @@
   }
 
   window.addEventListener('resize', function () {
-    placeWall();
     if (galleryOpen) {
       // 画廊态下重新计算中央排布（不重建 DOM，照片不会闪烁）
       relayoutGallery(false);
-    } else {
-      layoutAllPhotos();
+      return;
     }
+    // 视口变了：重新从「绕花散布」试起（必要时再进入整页滚动模式）
+    scatterPageMode = false;
+    if (sceneEl) sceneEl.style.minHeight = '';
+    placeWall();
+    layoutAllPhotos();
   });
 
   placeWall();
