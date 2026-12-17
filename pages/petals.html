@@ -1014,11 +1014,8 @@
 
     // 照片生成策略
     photoStrategy: {
-      // 每 1–2 片花瓣掉落必须出现一张照片；绝大多数间隔是 1 片
-      gapMin: 1,
-      gapMax: 2,
-      // 间隔取 1 的概率（0.8 = 大多数时候，掉一片就出一张）
-      oneGapChance: 0.82,
+      // 每掉一片花瓣都出一张照片（照片数 = 花瓣数）
+      perPetal: 1,
       // 照片对应天数的可选范围（随机抽取、不重复）
       dayMin: 1,
       dayMax: 30
@@ -1420,12 +1417,11 @@
   /* =====================================================================
    *  本轮占卜计划
    *  —— 字幕：第 1 片「喜欢」、第 2 片「讨厌」…最后一片强制「喜欢」。
-   *  —— 照片节奏：每掉 1–2 片花瓣必出一张照片，绝大多数间隔是 1 片（82%）。
-   *     把总瓣数拆成若干 1 / 2 的和，累加位置就是出照片的花瓣序号；
-   *     最后一片必出照片；字幕与照片互不影响。
+   *  —— 照片节奏：每掉一片花瓣都出一张照片（照片数 = 花瓣数）。
+   *     字幕与照片互不影响。
    *  —— 照片从当前花种对应的文件夹（PHOTO_LIBRARY）随机抽取：
-   *     一轮之内不重复；同一花种连续多轮时用「照片袋」轮换，
-   *     整个文件夹都轮过一遍后再重新洗牌。
+   *     用「照片袋」轮换，整个文件夹都轮过一遍后再重新洗牌，一轮之内尽量不重复；
+   *     若花瓣数多于照片数（仅金盏花：16 瓣 / 10 张），一圈用完后从头循环取用。
    *  —— 照片上的 Day N 只会指向与花种标注匹配的文章日子（见 DIARY_TAG_DAYS）。
    * ===================================================================== */
   function shuffleArray(list) {
@@ -1439,39 +1435,11 @@
     return arr;
   }
 
-  // 把总瓣数拆成若干 1 / 2 的和，返回「第几片掉落后出照片」的序号（1 起、递增、末位 = total）。
-  // 绝大多数间隔是 1 片。maxPhotos 是本花种照片池的大小：间隔不能超过 1–2 片且不能重复用图时，
-  // 最多只能出 maxPhotos 张 → 把间隔均匀拉长到 2（如金盏花 16 瓣 / 10 张图 → 10 个间隔里 6 个是 2、4 个是 1）。
-  function planPhotoSteps(total, maxPhotos) {
-    const strat = CONFIG.photoStrategy || {};
-    const pOne = Number(strat.oneGapChance) || 0.82;
-    const cap = Math.max(1, Math.min(total, Number(maxPhotos) || total));
-
-    // 先按「1 片为主、偶尔 2 片」随机生成间隔
-    const gaps = [];
-    let remain = total;
-    while (remain > 0) {
-      let g = remain === 1 ? 1 : (Math.random() < pOne ? 1 : 2);
-      if (g > remain) g = remain;
-      gaps.push(g);
-      remain -= g;
-    }
-
-    // 需要出的张数比照片池还多 → 在「不重复」的前提下最多出 cap 张：
-    // 把所有间隔先设为 1，再把 (total - cap) 个间隔各加长 1 片（随机挑位置）
-    if (gaps.length > cap) {
-      const extra = total - cap;
-      const idx = shuffleArray(Array.from({ length: cap }, function (_, i) { return i; }));
-      const out = new Array(cap).fill(1);
-      for (let i = 0; i < Math.min(extra, cap); i += 1) out[idx[i]] = 2;
-      if (extra > cap) out[0] += extra - cap;   // 极端兜底（正常花种用不到）
-      gaps.length = 0;
-      for (let i = 0; i < out.length; i += 1) gaps.push(out[i]);
-    }
-
+  // 每掉一片花瓣就出一张照片：返回 [1, 2, …, total]
+  // （照片数与花瓣数一一对应；照片池不够时由 drawPhotos 在本轮内循环取用）
+  function planPhotoSteps(total) {
     const positions = [];
-    let acc = 0;
-    for (let i = 0; i < gaps.length; i += 1) { acc += gaps[i]; positions.push(acc); }
+    for (let i = 1; i <= total; i += 1) positions.push(i);
     return positions;
   }
 
@@ -1505,24 +1473,36 @@
   function drawPhotos(flowerKey, count) {
     const lib = PHOTO_LIBRARY[flowerKey] || [];
     if (!lib.length || count <= 0) return [];
+
+    // 照片袋（跨轮轮换）：bag 里是还没用过的 id
     let bag = loadPhotoBag(flowerKey);
     if (!bag) bag = shuffleArray(lib.map(function (p) { return p.id; }));
 
     const picked = [];
-    const pickedIds = {};
+    let usedThisPass = {};     // 这一“圈”已经用过的 id
+
+    const remainingIds = function () {
+      return lib.map(function (p) { return p.id; }).filter(function (id) {
+        return !usedThisPass[id];
+      });
+    };
+
     while (picked.length < count) {
       if (!bag.length) {
-        // 整个文件夹都轮过一遍了 → 重新洗牌（排除本轮已经抽到的，保证同一轮不重复）
-        bag = shuffleArray(lib.map(function (p) { return p.id; }).filter(function (id) {
-          return !pickedIds[id];
-        }));
+        // 袋子空了：重新洗牌。先放进这一圈还没用过的；
+        // 只有当文件夹里的照片这一圈全用完了，才清空重来（只有金盏花 16 瓣 > 10 张会出现）
+        let ids = remainingIds();
+        if (!ids.length) {
+          usedThisPass = {};
+          ids = lib.map(function (p) { return p.id; });
+        }
+        bag = shuffleArray(ids);
         if (!bag.length) break;
       }
       const id = bag.pop();
-      if (pickedIds[id]) continue;
       const item = lib.find(function (p) { return p.id === id; });
       if (!item) continue;
-      pickedIds[id] = true;
+      usedThisPass[id] = true;
       picked.push(item);
     }
     savePhotoBag(flowerKey, bag);
@@ -1546,7 +1526,7 @@
 
   function makeRoundPlan(total) {
     const lib = PHOTO_LIBRARY[roundFlowerKey] || [];
-    const positions = planPhotoSteps(total, lib.length);
+    const positions = planPhotoSteps(total);
     return {
       photoAt: positions,                                   // 第几片掉落时出照片
       photos: drawPhotos(roundFlowerKey, positions.length), // 本轮抽好的照片（不重复）
@@ -1720,6 +1700,9 @@
     let shot = null;
     if (roundState && roundState.photoAt.indexOf(droppedCount) !== -1) {
       shot = roundState.photos.shift() || null;
+      // 每张照片（= 每一片花瓣）给一个本轮唯一的 uid：
+      // 金盏花 16 瓣只有 10 张图时会重复取用，不能再用 photoId 判重
+      if (shot) shot = { id: shot.id, src: shot.src, o: shot.o, uid: 'p' + droppedCount };
     }
 
     dropPetal(btn, isLast, shot);
@@ -1989,6 +1972,7 @@
     if (shot) {
       a.dataset.photo = shot.src;
       a.dataset.photoId = shot.id;
+      if (shot.uid) a.dataset.photoUid = shot.uid;
     }
     a.setAttribute('aria-label', '第 ' + day + ' 天的照片（占卜结束后可点击）');
     a.setAttribute('aria-disabled', 'true');
@@ -2063,12 +2047,12 @@
     if (!photoStageEl) return;
     if (!day) return;
 
-    // 同一张照片已经挂上就不再重复挂（防定时器与快速点击叠加）
-    // 注意：不同照片可以指向同一天（标注匹配的日子比照片少时），所以不能按 day 判重
-    const shotKey = shot && shot.id ? ('id:' + shot.id) : ('day:' + day);
+    // 同一次掉落事件已经挂上就不再重复挂（防定时器与快速点击叠加）。
+    // 按本轮唯一的 uid 判重：不同照片可以指向同一天，同一张图也可能在本轮重复取用。
+    const shotKey = shot && shot.uid ? ('u:' + shot.uid) : ('day:' + day);
     const exists = photoEls.some(function (el) {
       if (!el) return false;
-      const key = el.dataset.photoId ? ('id:' + el.dataset.photoId) : ('day:' + el.dataset.day);
+      const key = el.dataset.photoUid ? ('u:' + el.dataset.photoUid) : ('day:' + el.dataset.day);
       return key === shotKey;
     });
     if (exists) return;
@@ -2187,13 +2171,15 @@
     const list = photoList();
     if (!list.length) return;
 
-    const data = list.map(function (el) {
+    const data = list.map(function (el, idx) {
       return {
         day: Number(el.dataset.day),
         flower: roundFlowerKey,
         orientation: el.dataset.orientation || 'landscape',
         photo: el.dataset.photo || '',
-        photoId: el.dataset.photoId || ''
+        photoId: el.dataset.photoId || '',
+        // 记录级唯一 id：允许同一张/同一天在一轮里多次出现（金盏花 16 瓣 / 10 张图）
+        uid: el.dataset.photoUid || (roundFlowerKey + ':' + el.dataset.day + ':' + (el.dataset.photoId || '') + ':' + idx)
       };
     });
 
@@ -2231,33 +2217,43 @@
 
     // 结束后的提示只剩底部中央一枚向下箭头（无结果卡片），
     // 底部只需给它留一条窄带的点击空间，照片可以铺得更满。
-    const topPad = Math.ceil(24 + 200 * Math.tan((Number(PHOTO.tiltRange) || 8) * 0.6 * Math.PI / 180));
+    const range = (Number(PHOTO.tiltRange) || 8) * 0.6;
+    const rad = range * Math.PI / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const topPad = Math.ceil(24 + 200 * Math.tan(rad));
     // 底部给白色箭头留出完整点击区：箭头高 76 + 距底 max 52 + 余量 10
     const bottomPad = 140;
     const availH = Math.max(120, vh - topPad - bottomPad);
     const availW = vw - 24;
 
-    const gapX = 12;
-    const gapY = 12;
+    const gapX = 10;
+    const gapY = 10;
     const ratios = list.map(function (el) {
       return photoRatio(el.dataset.orientation);
     });
+
+    // 旋转之后的外接框（以照片宽度为 1）：
+    //   宽 = cos + ratio*sin；高 = sin + ratio*cos
+    // 布局必须按「旋转后的外接框」留位置，否则照片一多就会有边角互相压住。
+    const BW = cos + 1.25 * sin;                       // 竖版最宽
+    const boxH = function (ratio) { return sin + cos * ratio; };
 
     // 枚举列数，选「照片能放到最大」的排法：
     // 每一行按该行最高的那张（竖版 4:5 更高）算行高，横竖可以混排。
     let best = null;
     for (let c = 1; c <= count; c += 1) {
       const rows = Math.ceil(count / c);
-      let sumRatio = 0;
+      let sumH = 0;
       for (let r = 0; r < rows; r += 1) {
         let m = 0;
         for (let k = r * c; k < Math.min(count, (r + 1) * c); k += 1) {
           if (ratios[k] > m) m = ratios[k];
         }
-        sumRatio += m || 0.75;
+        sumH += boxH(m || 0.75);
       }
-      const wByW = Math.floor((availW - (c - 1) * gapX) / c);
-      const wByH = Math.floor((availH - (rows - 1) * gapY) / sumRatio);
+      const wByW = Math.floor((availW - (c - 1) * gapX) / (c * BW));
+      const wByH = Math.floor((availH - (rows - 1) * gapY) / sumH);
       // 只有 2–3 张时允许放大一些，让画面更饱满
       const cap = count <= 3 ? 280 : 210;
       const w = Math.min(wByW, wByH, cap);
@@ -2267,65 +2263,57 @@
 
     const cols = best.cols;
     const rows = best.rows;
-    let w = Math.max(56, best.w);
+    let w = Math.max(40, best.w);
 
-    // 按实际用的 gap / gapRow 校验：上面选 w 时只用了 gapX/gapY，
-    // 但防碰而放大的 gap、gapRow 会把总高/总宽撑出可用区域。
-    // 如果超了，就一点点把照片缩小（最多试到 56px），
-    // 保证整组照片完整落在「顶部留白 ~ 底部箭头」之间。
-    let gap = gapX;
-    let gapRow = gapY;
+    // 整数取整后的行高/总宽可能比估算大一点：超了就一点点缩小，保证整组落在
+    // 「顶部留白 ~ 底部箭头」之间，且外接框最多刚好贴边、不重叠。
     let rowH = [];
     let totalH = 0;
-    let maxRowW = 0;
-    for (let pass = 0; pass < 80; pass += 1) {
-      gap = Math.max(gapX, Math.round(w * 0.11));
-      gapRow = Math.max(gapY, Math.round(w * 0.14));
+    let totalW = 0;
+    for (let pass = 0; pass < 100; pass += 1) {
       rowH = [];
-      maxRowW = 0;
+      totalW = 0;
       for (let r = 0; r < rows; r += 1) {
         let m = 0;
         for (let k = r * cols; k < Math.min(count, (r + 1) * cols); k += 1) {
           if (ratios[k] > m) m = ratios[k];
         }
-        rowH.push(Math.round(w * (m || 0.75)));
+        rowH.push(Math.ceil(w * boxH(m || 0.75)));
         const nRow = Math.min(count, (r + 1) * cols) - r * cols;
-        maxRowW = Math.max(maxRowW, nRow * w + (nRow - 1) * gap);
+        totalW = Math.max(totalW, nRow * w * BW + (nRow - 1) * gapX);
       }
-      totalH = rowH.reduce(function (acc, v) { return acc + v; }, 0) + (rows - 1) * gapRow;
-      if (totalH <= availH && maxRowW <= availW) break;
-      if (w <= 56) break;
+      totalH = rowH.reduce(function (acc, v) { return acc + v; }, 0) + (rows - 1) * gapY;
+      if (totalH <= availH && totalW <= availW) break;
+      if (w <= 40) break;
       w -= 2;
     }
 
     // 每行按该行实际列数水平居中
     const startY = Math.round(topPad + Math.max(0, (availH - totalH) / 2));
 
-    // 画廊里保留一点倾斜，不要排成一板一眼的网格
-    const range = (Number(PHOTO.tiltRange) || 8) * 0.6;
-
     let y = startY;
     for (let r = 0; r < rows; r += 1) {
       const rowStart = r * cols;
       const rowEnd = Math.min(count, rowStart + cols);
       const n = rowEnd - rowStart;
-      const totalW = n * w + (n - 1) * gap;
-      const startX = Math.round((vw - totalW) / 2);
+      const rowW = n * w * BW + (n - 1) * gapX;
+      const startX = Math.round((vw - rowW) / 2);
       for (let i = rowStart; i < rowEnd; i += 1) {
         const el = list[i];
         const col = i - rowStart;
-        const h = Math.round(w * ratios[i]);
+        const h = w * ratios[i];
         el.style.width = w + 'px';
         el.style.marginLeft = '0px';
         el.style.marginTop = '0px';
-        el.style.left = Math.round(startX + col * (w + gap)) + 'px';
+        // 每个元素占 w*BW 宽的位置并居中；旋转外接框不会超过这个宽度
+        el.style.left = Math.round(startX + col * (w * BW + gapX) + (w * BW - w) / 2) + 'px';
         el.style.top = Math.round(y + (rowH[r] - h) / 2) + 'px';
         if (resetTilt) {
           const t = (Math.random() * range * 2 - range).toFixed(1);
           el.style.setProperty('--tilt', t + 'deg');
         }
       }
-      y += rowH[r] + gapRow;
+      y += rowH[r] + gapY;
     }
   }
 
