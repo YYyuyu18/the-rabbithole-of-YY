@@ -578,26 +578,26 @@
     height: 100%;
     overflow: visible;
     pointer-events: none;
-    z-index: 1;
+    z-index: 0;                 /* 所有照片（z-index 1–20）都在线上面 */
   }
 
   .board-thread path {
     fill: none;
-    stroke: #c0392b;
-    stroke-width: 1.8;
+    stroke: #8a1f1a;            /* 暗红 */
+    stroke-width: 1.5;          /* 1–2px */
     stroke-linecap: round;
     stroke-linejoin: round;
-    opacity: 0.72;
-    filter: drop-shadow(0 1px 1px rgba(120, 40, 30, 0.28));
+    opacity: 0.8;
+    filter: drop-shadow(0 1px 0.6px rgba(60, 15, 10, 0.35));
   }
 
-  /* ===== 板上的拍立得照片：绝对定位，散落 ===== */
+  /* ===== 板上的拍立得照片：像手工钉上去的一叠线索照片 ===== */
   .wall-photo {
     position: absolute;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    z-index: 2;
+    z-index: 2;                 /* 实际层级由 JS 随机写为 1–20 */
     padding: 5px 5px 0;
     background: linear-gradient(180deg, #fffefa 0%, #fbf8ef 100%);
     border: 0;
@@ -606,18 +606,26 @@
     cursor: pointer;
     pointer-events: auto;
     box-shadow:
-      0 9px 18px rgba(70, 45, 30, 0.3),
-      0 2px 5px rgba(70, 45, 30, 0.2);
+      /* 纸边的细亮边 */
+      inset 0 0 0 1px rgba(255, 255, 255, 0.72),
+      /* 紧贴纸边的细影 + 错开的深色纸边：像一叠照片的厚度 */
+      0 1px 1px rgba(55, 38, 22, 0.5),
+      1px 2px 0 rgba(92, 68, 44, 0.34),
+      2px 4px 0 rgba(60, 42, 24, 0.18),
+      /* 向右下扩散的柔和投影 */
+      0 5px 9px rgba(50, 32, 16, 0.25),
+      0 15px 24px -4px rgba(46, 28, 14, 0.32),
+      0 28px 40px -14px rgba(38, 22, 10, 0.24);
     transition:
-      transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
-      box-shadow 0.24s ease;
-    /* 以针尖为旋转轴：照片像被钉住后自然垂下 */
+      transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.26s ease;
     transform:
       translate(-50%, -50%)
       rotate(var(--rot, 0deg))
       scale(var(--sc, 1));
-    transform-origin: 50% 0;
+    transform-origin: 50% 50%;
     -webkit-tap-highlight-color: transparent;
+    will-change: transform;
   }
 
   /* 固定画幅（与占卜页一致）：横版 4:3 / 竖版 4:5 */
@@ -629,17 +637,22 @@
     aspect-ratio: 4 / 5;
   }
 
-  /* 悬停：轻微摆正并放大 */
+  /* 悬停 / 聚焦：整张上浮 4px、再放大 4%，保持原来的倾斜角，临时提到最上层 */
   .wall-photo:hover,
   .wall-photo:focus-visible {
     transform:
-      translate(-50%, -50%)
-      rotate(calc(var(--rot, 0deg) * 0.25))
-      scale(calc(var(--sc, 1) * 1.1));
-    z-index: 9;
+      translate(-50%, calc(-50% - 4px))
+      rotate(var(--rot, 0deg))
+      scale(calc(var(--sc, 1) * 1.04));
+    z-index: 40 !important;
     box-shadow:
-      0 18px 32px rgba(70, 45, 30, 0.38),
-      0 4px 9px rgba(70, 45, 30, 0.24);
+      inset 0 0 0 1px rgba(255, 255, 255, 0.8),
+      0 1px 1px rgba(55, 38, 22, 0.5),
+      1px 2px 0 rgba(92, 68, 44, 0.4),
+      2px 4px 0 rgba(60, 42, 24, 0.22),
+      0 8px 14px rgba(50, 32, 16, 0.3),
+      0 24px 36px -6px rgba(46, 28, 14, 0.4),
+      0 38px 52px -18px rgba(38, 22, 10, 0.3);
   }
 
   .wall-photo:focus-visible {
@@ -933,6 +946,29 @@
     user-select: none;
     -webkit-user-drag: none;
     pointer-events: none;
+    /* 每张照片的亮度略有差别（--paper-b 由 JS 随机 0.93–1.04） */
+    filter: brightness(var(--paper-b, 1)) saturate(1.02);
+  }
+
+  /* 极淡的纸张纹理 + 左上柔光：不要每张都死白 */
+  .wall-photo-img::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg,
+        rgba(120, 95, 60, 0.055) 0 1px,
+        rgba(255, 255, 255, 0) 1px 3px),
+      repeating-linear-gradient(90deg,
+        rgba(120, 95, 60, 0.035) 0 1px,
+        rgba(255, 255, 255, 0) 1px 4px),
+      radial-gradient(130% 110% at 16% 6%,
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(255, 255, 255, 0) 52%);
+    mix-blend-mode: multiply;
+    opacity: 0.8;
   }
 
   .wall-photo-num {
@@ -966,20 +1002,32 @@
   .wall-photo-pin {
     position: absolute;
     left: 50%;
-    top: -10px;
-    width: 20px;
-    height: 20px;
-    margin-left: -10px;
+    top: -11px;
+    width: 22px;
+    height: 22px;
+    margin-left: -11px;
     border-radius: 50%;
-    background: radial-gradient(circle at 34% 28%,
-      #ff9d9d 0%, #e04040 42%, #a52020 78%, #7a1717 100%);
+    background: radial-gradient(circle at 32% 26%,
+      #fff3f0 0%, #ffadad 12%, #e23e3e 44%, #a71f1f 79%, #6d1010 100%);
     box-shadow:
-      0 6px 10px rgba(60, 20, 20, 0.45),
-      0 1px 2px rgba(60, 20, 20, 0.35),
-      inset 0 -2px 3px rgba(0, 0, 0, 0.32),
-      inset 0 2px 2px rgba(255, 255, 255, 0.55);
+      inset 0 -2px 3px rgba(0, 0, 0, 0.36),
+      inset 0 2px 2px rgba(255, 255, 255, 0.55),
+      0 2px 3px rgba(40, 10, 10, 0.5),
+      0 5px 8px rgba(40, 15, 15, 0.32);
     z-index: 2;
     pointer-events: none;
+  }
+
+  /* 图钉上的镜面高光 */
+  .wall-photo-pin::before {
+    content: '';
+    position: absolute;
+    left: 24%;
+    top: 15%;
+    width: 34%;
+    height: 27%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 72%);
   }
 
   .wall-photo-pin::after {
@@ -3131,10 +3179,10 @@
     }
 
     .wall-photo-pin {
-      width: 15px;
-      height: 15px;
-      margin-left: -7.5px;
-      top: -8px;
+      width: 17px;
+      height: 17px;
+      margin-left: -8.5px;
+      top: -9px;
     }
 
     /* 台历在窄屏缩小，立在桌面中央，避开底部两侧的花瓶与手机 */
@@ -5252,79 +5300,6 @@
     layer.innerHTML = html;
   }
 
-  // 照片墙 = 横向时间线
-  // —— 一排照片从左到右排列，间距固定、绝不重叠。
-  // —— 照片多于屏宽时可横向滚动；新照片追加到右侧，旧照片自然左移出屏。
-  /* ---------------------------------------------------------------------
-   *  线索板上预设的 28 个落点（百分比，相对板内区域）
-   *  —— 手工排布：高低错落、疏密有致，且任意两点之间留出足够间距，
-   *     照片按顺序取用这些坐标，绝不会互相压住。
-   * ------------------------------------------------------------------- */
-  const BOARD_SPOTS = [
-    // 前 16 个点已经是「均匀铺满整块板」的 4×4 分布，
-    // 后面 12 个点专门填补空隙 —— 这样无论掉落 6 张还是 28 张，
-    // 照片都会散布在整个板面上，不会挤在某一角。
-    { x: 12, y: 18 }, { x: 36, y: 14 }, { x: 60, y: 20 }, { x: 85, y: 16 },
-    { x: 20, y: 45 }, { x: 44, y: 42 }, { x: 68, y: 46 }, { x: 90, y: 50 },
-    { x: 10, y: 70 }, { x: 33, y: 68 }, { x: 57, y: 72 }, { x: 80, y: 70 },
-    { x: 24, y: 90 }, { x: 48, y: 88 }, { x: 72, y: 90 }, { x: 94, y: 92 },
-    // 以下为补空点
-    { x: 28, y: 30 }, { x: 52, y: 32 }, { x: 76, y: 32 }, { x: 6,  y: 32 },
-    { x: 30, y: 56 }, { x: 54, y: 58 }, { x: 78, y: 58 }, { x: 42, y: 80 },
-    { x: 66, y: 80 }, { x: 16, y: 56 }, { x: 90, y: 30 }, { x: 64, y: 62 }
-  ];
-
-  // 每张照片的落点索引与随机倾斜，一旦定下就存在 dataset 里不随机跳
-  function photoSpotFor(index) {
-    return BOARD_SPOTS[index % BOARD_SPOTS.length];
-  }
-
-  /* =====================================================================
-     少量照片（本轮占卜只生成 4–5 张）专用点位
-     —— 如果也用 28 点的网格，4 张照片只会挤在左上角、还很小。
-        这里给 2 行 × 多列的错落布局，照片能放大到"大尺寸拍立得"。
-     ===================================================================== */
-  // 注意：台历（合上时）立在画面下方正中，占住板子 x 42–58% / y 55–100% 一带，
-  // 所以底排点位都放在左右两侧，避免照片被台历挡住。
-  const BOARD_SPOTS_FEW = {
-    // 6–7 片的小花按「每 3–4 片一张」只会出 2 张左右
-    2: [
-      { x: 30, y: 42 }, { x: 70, y: 36 }
-    ],
-    3: [
-      { x: 17, y: 40 }, { x: 50, y: 30 }, { x: 83, y: 40 }
-    ],
-    4: [
-      { x: 22, y: 26 }, { x: 72, y: 18 }, { x: 16, y: 80 }, { x: 84, y: 76 }
-    ],
-    5: [
-      { x: 13, y: 24 }, { x: 40, y: 14 }, { x: 70, y: 24 },
-      { x: 20, y: 82 }, { x: 84, y: 78 }
-    ]
-  };
-
-  // 中量（6–8 张）也用一组专门点位，两行铺开，底排同样避开中央
-  const BOARD_SPOTS_MID = [
-    { x: 11, y: 22 }, { x: 33, y: 14 }, { x: 55, y: 24 }, { x: 77, y: 15 },
-    { x: 7,  y: 82 }, { x: 25, y: 76 }, { x: 83, y: 82 }, { x: 94, y: 74 }
-  ];
-
-  // 按照片数量选点位集
-  function spotsFor(count) {
-    if (count <= 5 && BOARD_SPOTS_FEW[count]) return BOARD_SPOTS_FEW[count];
-    if (count <= 8) return BOARD_SPOTS_MID;
-    return BOARD_SPOTS;
-  }
-
-  // 少量照片时用的大尺寸点位（带占位，便于统一取用作 index）
-  function spotOf(index, count) {
-    if (count <= 5 && BOARD_SPOTS_FEW[count]) {
-      return BOARD_SPOTS_FEW[count][index % BOARD_SPOTS_FEW[count].length];
-    }
-    if (count <= 8) return BOARD_SPOTS_MID[index % BOARD_SPOTS_MID.length];
-    return BOARD_SPOTS[index % BOARD_SPOTS.length];
-  }
-
   /* ---------------------------------------------------------------------
    *  画红色棉线：把相邻照片的「针尖」连起来，带轻微弧度
    * ------------------------------------------------------------------- */
@@ -5352,27 +5327,29 @@
 
     const br = board.getBoundingClientRect();
 
-    // 取每张照片针尖在板内的相对坐标
+    // 端点取每张照片「图钉中心」在板内的相对坐标（不是照片上沿的固定高度）
     const pts = photos.map(function (el) {
-      const r = el.getBoundingClientRect();
+      const pin = el.querySelector('.wall-photo-pin');
+      const pr = pin ? pin.getBoundingClientRect() : el.getBoundingClientRect();
       return {
-        x: r.left + r.width / 2 - br.left,
-        y: r.top + 12 - br.top
+        x: pr.left + pr.width / 2 - br.left,
+        y: pr.top + pr.height / 2 - br.top
       };
     });
 
-    // 用二次贝塞尔让每条线带一点弧度，像被拉紧的棉线
+    // 用二次贝塞尔曲线连各图钉：每条线的弯曲方向与幅度都随机，
+    // 线走在照片下面（SVG z-index 0，照片 z-index 1–20），会被上层照片自然遮住。
     let d = 'M' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
     for (let i = 1; i < pts.length; i += 1) {
       const a = pts[i - 1];
       const b = pts[i];
       const mx = (a.x + b.x) / 2;
       const my = (a.y + b.y) / 2;
-      // 控制点在中点基础上做小幅垂直偏移 → 轻微弧度
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      const bow = Math.min(16, len * 0.12);
+      const sign = Math.random() < 0.5 ? -1 : 1;
+      const bow = Math.min(34, Math.max(9, len * 0.16)) * sign;
       const cx = mx - (dy / len) * bow;
       const cy = my + (dx / len) * bow;
       d += ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) +
@@ -5566,185 +5543,275 @@
 
   /* 按板子实际尺寸算照片宽度：
      板上横向约 5 列、纵向约 5 行，留安全系数避免相邻照片相碰 */
+  /* =====================================================================
+   *  线索墙布局（手工钉照片的感觉）
+   *  —— 随机落点 + 碰撞检测：
+   *     · 每张照片有自己的随机缩放（0.88–1.12）和倾斜（-12°~12°）、随机 z-index
+   *     · 照片集中在板面中左/中右的几处锚点周围，不是均匀铺满
+   *     · 允许边缘重叠，但最多 maxOverlap（按较小照片面积算）
+   *     · 任何照片都不能压住另一张的 Day 标签区域或图钉中心
+   *  —— 放不下（窄屏 + 很多张）时自动把基准宽度缩 6% 再试，直到放得下
+   *  —— 想调参数就看 WALL_LAYOUT（密度/最大重叠/尺寸都在那里）
+   * ===================================================================== */
+  const WALL_LAYOUT = {
+    // 照片宽度基准：clamp(110px, 12vw, 170px)，每张再乘 scaleMin–scaleMax
+    widthMin: 110,
+    widthVw: 12,
+    widthMax: 170,
+    scaleMin: 0.88,
+    scaleMax: 1.12,
+    tiltDeg: 12,               // 倾斜角 -12° ~ 12°
+    maxOverlap: 0.20,          // 任两张最多重叠 20%（按较小那张的面积）
+    margin: 8,                 // 整张照片离板边的最小距离
+    pinMargin: 8,              // 图钉中心离板边的最小距离
+    // 散布密度：锚点数量 / 分布范围 / 完全随机（非锚点）的比例
+    anchors: [
+      [0.30, 0.27], [0.23, 0.51], [0.34, 0.76],
+      [0.68, 0.29], [0.77, 0.54], [0.65, 0.77],
+      [0.50, 0.42], [0.55, 0.69]
+    ],
+    spreadX: 0.15,
+    spreadY: 0.19,
+    uniformChance: 0.22,
+    // 每张照片最多试多少个随机落点；放不下就整体缩小一档再重来
+    attemptsPerPhoto: 480,
+    triesPerWidth: 8,          // 同一个宽度随机重试几次，成功就不缩小
+    shrinkPerRetry: 0.94,
+    maxRetries: 18,
+    minWidth: 42,
+    labelZoneTop: 0.30          // 受保护的 Day 标签区：以照片中心为原点，0.30h 到 0.5h（底部约 20%；实际标签是底部 17%）
+  };
+
+  function wallRotatePoint(x, y, rad) {
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    return [x * c - y * s, x * s + y * c];
+  }
+
+  function wallPolyArea(poly) {
+    let a = 0;
+    for (let i = 0; i < poly.length; i += 1) {
+      const p = poly[i];
+      const q = poly[(i + 1) % poly.length];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return Math.abs(a) / 2;
+  }
+
+  function wallPointInPoly(px, py, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  // Sutherland–Hodgman：凸多边形与凸多边形求交（返回交集多边形）
+  function wallClipPoly(subject, clipPoly) {
+    let out = subject;
+    for (let i = 0; i < clipPoly.length; i += 1) {
+      const A = clipPoly[i];
+      const B = clipPoly[(i + 1) % clipPoly.length];
+      const input = out;
+      out = [];
+      if (!input.length) break;
+      const insideSide = function (P) {
+        return ((B[0] - A[0]) * (P[1] - A[1]) - (B[1] - A[1]) * (P[0] - A[0])) >= -1e-9;
+      };
+      for (let j = 0; j < input.length; j += 1) {
+        const P = input[j];
+        const Q = input[(j + 1) % input.length];
+        const Pin = insideSide(P);
+        const Qin = insideSide(Q);
+        if (Pin) out.push(P);
+        if (Pin !== Qin) {
+          const den = (B[0] - A[0]) * (Q[1] - P[1]) - (B[1] - A[1]) * (Q[0] - P[0]);
+          if (Math.abs(den) < 1e-12) continue;
+          const t = ((B[0] - A[0]) * (A[1] - P[1]) - (B[1] - A[1]) * (A[0] - P[0])) / den;
+          out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]);
+        }
+      }
+    }
+    return out;
+  }
+
+  function wallPolyIntersectionArea(a, b) {
+    const inter = wallClipPoly(a, b);
+    return inter.length >= 3 ? wallPolyArea(inter) : 0;
+  }
+
+  function wallBBoxesOverlap(a, b) {
+    return !(a[2] <= b[0] || a[0] >= b[2] || a[3] <= b[1] || a[1] >= b[3]);
+  }
+
+  function wallGauss() {
+    // 三个均匀数相加的近似高斯，范围约 -1~1
+    return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  }
+
+  function wallPhotoGeometry(cx, cy, w, h, sc, rad) {
+    const hw = w / 2;
+    const hh = h / 2;
+    const local = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+    const poly = local.map(function (p) {
+      const r = wallRotatePoint(p[0] * sc, p[1] * sc, rad);
+      return [cx + r[0], cy + r[1]];
+    });
+    const y0 = h * WALL_LAYOUT.labelZoneTop;
+    const labLocal = [[-hw, y0], [hw, y0], [hw, hh], [-hw, hh]];
+    const lab = labLocal.map(function (p) {
+      const r = wallRotatePoint(p[0] * sc, p[1] * sc, rad);
+      return [cx + r[0], cy + r[1]];
+    });
+    const pinOff = wallRotatePoint(0, -hh * sc, rad);
+    // 图钉中心周围的小方块（约 ±5px）：防止别的照片压在钉帽上（中心必须完整可见）
+    const pinZone = [[-5, -hh - 5], [5, -hh - 5], [5, -hh + 5], [-5, -hh + 5]].map(function (p) {
+      const rr = wallRotatePoint(p[0] * sc, p[1] * sc, rad);
+      return [cx + rr[0], cy + rr[1]];
+    });
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    poly.forEach(function (p) {
+      if (p[0] < l) l = p[0];
+      if (p[0] > r) r = p[0];
+      if (p[1] < t) t = p[1];
+      if (p[1] > b) b = p[1];
+    });
+    return {
+      cx: cx, cy: cy, poly: poly, lab: lab, pinZone: pinZone,
+      pin: [cx + pinOff[0], cy + pinOff[1]],
+      bbox: [l, t, r, b],
+      area: w * h * sc * sc
+    };
+  }
+
+  // 尝试在 boardW×boardH 的板面上、以基准宽度 w 放下全部照片；放不下返回 null
+  function tryPlaceWallPhotos(boardW, boardH, photos, w, obs) {
+    const L = WALL_LAYOUT;
+    const total = photos.length;
+    const placed = [];
+    const result = new Array(total);
+    if (!total) return result;
+
+    // 大的先放（更难塞），提高密集时的成功率
+    const order = [];
+    for (let i = 0; i < total; i += 1) order.push(i);
+    order.sort(function (ia, ib) {
+      const a = photos[ia], b = photos[ib];
+      const ra = a.dataset.orientation === 'portrait' ? 1.25 : 0.75;
+      const rb = b.dataset.orientation === 'portrait' ? 1.25 : 0.75;
+      return (w * rb * (Number(b.dataset.sc) || 1)) - (w * ra * (Number(a.dataset.sc) || 1));
+    });
+
+    const maxAttempts = Math.max(700, total * L.attemptsPerPhoto);
+    const obsBox = obs ? [obs.l, obs.t, obs.r, obs.b] : null;
+
+    for (let oi = 0; oi < total; oi += 1) {
+      const idx = order[oi];
+      const el = photos[idx];
+      const h = w * (el.dataset.orientation === 'portrait' ? 1.25 : 0.75);
+      const sc = Number(el.dataset.sc) || 1;
+      const rad = ((Number(el.dataset.rot) || 0) * Math.PI) / 180;
+      let chosen = null;
+
+      for (let a = 0; a < maxAttempts; a += 1) {
+        let cx, cy;
+        if (Math.random() > L.uniformChance) {
+          const anchor = L.anchors[Math.floor(Math.random() * L.anchors.length)];
+          cx = (anchor[0] + wallGauss() * L.spreadX) * boardW;
+          cy = (anchor[1] + wallGauss() * L.spreadY) * boardH;
+        } else {
+          cx = (0.11 + Math.random() * 0.78) * boardW;
+          cy = (0.10 + Math.random() * 0.80) * boardH;
+        }
+
+        const g = wallPhotoGeometry(cx, cy, w, h, sc, rad);
+
+        // 整张照片必须在板内
+        if (g.bbox[0] < L.margin || g.bbox[1] < L.margin ||
+            g.bbox[2] > boardW - L.margin || g.bbox[3] > boardH - L.margin) continue;
+        // 图钉中心必须在板内
+        if (g.pin[0] < L.pinMargin || g.pin[0] > boardW - L.pinMargin ||
+            g.pin[1] < L.pinMargin || g.pin[1] > boardH - L.pinMargin) continue;
+        // 不压到底部台历（大多数情况下台历已经移到板子下面）
+        if (obsBox && wallBBoxesOverlap(g.bbox, obsBox)) continue;
+
+        let ok = true;
+        for (let j = 0; j < placed.length; j += 1) {
+          const q = placed[j];
+          if (!wallBBoxesOverlap(g.bbox, q.bbox)) continue;
+          // 互相不能压住对方的 Day 标签区
+          if (wallPolyIntersectionArea(g.lab, q.poly) > 1.5 ||
+              wallPolyIntersectionArea(q.lab, g.poly) > 1.5) { ok = false; break; }
+          // 互相不能压住对方的图钉中心（用中心周围 ±5px 的小方块判定，留出手感余量）
+          if (wallPolyIntersectionArea(g.pinZone, q.poly) > 0.5 ||
+              wallPolyIntersectionArea(q.pinZone, g.poly) > 0.5 ||
+              wallPointInPoly(g.pin[0], g.pin[1], q.poly) ||
+              wallPointInPoly(q.pin[0], q.pin[1], g.poly)) { ok = false; break; }
+          // 重叠面积不得超过 maxOverlap（按较小那张面积算）
+          const inter = wallPolyIntersectionArea(g.poly, q.poly);
+          if (inter > 0) {
+            const ratio = inter / Math.min(g.area, q.area);
+            if (ratio > L.maxOverlap) { ok = false; break; }
+          }
+        }
+        if (ok) {
+          chosen = g;
+          placed.push(g);
+          result[idx] = g;
+          break;
+        }
+      }
+      if (!chosen) return null;
+    }
+    return result;
+  }
+
+  /* 按板子实际尺寸算照片位置与大小 */
   function sizeBoardPhotos(board) {
     if (!board) return;
-
     const boardW = board.clientWidth;
     const boardH = board.clientHeight;
-
     const photos = Array.prototype.slice.call(board.querySelectorAll('.wall-photo'));
     if (!photos.length) return;
 
-    // 所有张数都走同一套自适应网格：按板子的实际宽高枚举列/行，
-    // 取能放下全部照片（且红色图钉都落在板内）的最大尺寸。
-    // 9 张以上不再用原来那套「7 列 × 4 行」的小格子。
-    const total = Number(board.dataset.total) || photos.length;
-    let many = planManyBoardLayout(board, boardW, boardH, total);
-    let w;
-    if (many) {
-      photos.forEach(function (el, i) {
-        const cell = many.cells[i];
-        if (!cell) return;
-        el.style.left = (cell.x / boardW * 100).toFixed(2) + '%';
-        el.style.top = (cell.y / boardH * 100).toFixed(2) + '%';
-      });
-      w = many.w;
-    } else {
-      // 极端兜底（正常视口不会走到）：均匀网格初始宽度，下面再按实测收缩
-      w = Math.max(40, Math.floor((boardW - 32) / (Math.ceil(Math.sqrt(total)) * 1.13)));
-    }
-
-    // 实测校验：外接框之间不重叠；整张照片 + 红色图钉都必须在板内。
-    // 推算和真实渲染有零点几像素误差，冲突或越界就整体缩一档再测。
-    const boardRect = board.getBoundingClientRect();
-    const EPS = 1.5;
-    for (let pass = 0; pass < 26; pass += 1) {
-      for (let i = 0; i < photos.length; i += 1) {
-        photos[i].style.width = w + 'px';
-      }
-
-      const rects = photos.map(function (el) { return el.getBoundingClientRect(); });
-      const pins = photos.map(function (el) { return el.querySelector('.wall-photo-pin'); }).filter(Boolean)
-        .map(function (el) { return el.getBoundingClientRect(); });
-      let bad = false;
-
-      for (let i = 0; i < rects.length && !bad; i += 1) {
-        const a = rects[i];
-        if (a.left < boardRect.left - EPS || a.right > boardRect.right + EPS ||
-            a.top < boardRect.top - EPS || a.bottom > boardRect.bottom + EPS) {
-          bad = true;
-          break;
-        }
-        for (let j = i + 1; j < rects.length; j += 1) {
-          const b = rects[j];
-          if (!(a.right <= b.left || a.left >= b.right ||
-                a.bottom <= b.top || a.top >= b.bottom)) {
-            bad = true;
-            break;
-          }
-        }
-      }
-      // 红色图钉（含倾斜后的外接框）必须在板内
-      for (let i = 0; i < pins.length && !bad; i += 1) {
-        const p = pins[i];
-        if (p.left < boardRect.left - EPS || p.right > boardRect.right + EPS ||
-            p.top < boardRect.top - EPS || p.bottom > boardRect.bottom + EPS) {
-          bad = true;
-        }
-      }
-
-      if (!bad) {
-        jitterWallPhotos(board, photos, boardW, boardH);
-        return;
-      }
-      w = Math.floor(w * 0.95);
-      if (w < 18) return;
-    }
-  }
-
-  /* ---------------------------------------------------------------------
-   *  9 张以上照片的板面布局
-   *  —— 板面宽高比随视口变化很大（桌面是横长条，手机接近方块）。
-   *     枚举列数、行数，算出「能放下全部照片的最大宽度」；
-   *     把每张照片旋转/缩放后的外接框当格子，格子之间留间距 → 不互相遮挡；
-   *     合上的台历占据的格子直接跳过（照片不被台历盖住）。
-   *     顶部多留 14px：给旋转后伸出的红色图钉留位置（图钉必须还在板内）。
-   * ------------------------------------------------------------------- */
-  function planManyBoardLayout(board, boardW, boardH, total) {
+    const L = WALL_LAYOUT;
+    // 基准宽度 clamp(110px, 12vw, 170px)；每个照片再乘它自己的随机 scale（0.88–1.12）
+    const base = Math.max(L.widthMin, Math.min(L.widthMax, window.innerWidth * L.widthVw / 100));
     const obs = getBoardObstacle(board, boardW, boardH);
-    const BW = 1.127;     // 旋转 ±5° + scale 1.02 后，拍立得外接框宽 / 照片宽（竖版最大）
-    const BH = 1.359;     // 同上，高 / 宽
-    const mx = Math.max(8, Math.round(boardW * 0.02));
-    const padB = Math.max(8, Math.round(boardH * 0.02));
-    const padT = padB + 14;          // 多留一点给红色图钉
-    // 照片之间只留很窄的缝（原来是把整块板面均分，行距会有几十像素的空隙）
-    const gap = Math.max(4, Math.round(boardW * 0.0045));
-    const cap = Math.max(140, Math.min(360, Math.round(boardW * 0.34)));
-    let best = null;
 
-    for (let cols = 1; cols <= Math.min(total, 12); cols += 1) {
-      const rows = Math.ceil(total / cols);
-      const wByW = (boardW - 2 * mx - (cols - 1) * gap) / (cols * BW);
-      const wByH = (boardH - padT - padB - (rows - 1) * gap) / (rows * BH);
-      let w = Math.floor(Math.min(wByW, wByH));
-      if (w < 28) continue;
-      w = Math.min(w, cap);
-
-      const bw = w * BW;
-      const bh = w * BH;
-      const totalH = rows * bh + (rows - 1) * gap;
-      // 整组照片紧凑地放在板面中央（上下留白尽量均衡；行与行之间只隔 gap）
-      const startY = padT + Math.max(0, (boardH - padT - padB - totalH) / 2);
-
-      const cells = [];
-      for (let r = 0; r < rows; r += 1) {
-        const nRow = Math.min(cols, total - r * cols);
-        const rowW = nRow * bw + (nRow - 1) * gap;
-        const sx = (boardW - rowW) / 2;
-        for (let i = 0; i < nRow; i += 1) {
-          const cx = sx + i * (bw + gap) + bw / 2;
-          const cy = startY + r * (bh + gap) + bh / 2;
-          const box = { l: cx - bw / 2, r: cx + bw / 2, t: cy - bh / 2, b: cy + bh / 2 };
-          // 不允许超出板面（含图钉的顶部留白已通过 padT 处理）
-          if (box.l < 0 || box.r > boardW || box.t < 0 || box.b > boardH) continue;
-          if (obs && !(box.r <= obs.l || box.l >= obs.r || box.b <= obs.t || box.t >= obs.b)) continue;
-          cells.push({ x: cx, y: cy });
-        }
+    let w = Math.round(base);
+    let placed = null;
+    for (let t = 0; t < L.maxRetries && w >= L.minWidth; t += 1) {
+      for (let k = 0; k < (L.triesPerWidth || 1); k += 1) {
+        placed = tryPlaceWallPhotos(boardW, boardH, photos, w, obs);
+        if (placed) break;
       }
-      if (cells.length < total) continue;
-      if (!best || w > best.w) best = { w: w, cells: cells };
+      if (placed) break;
+      w = Math.round(w * L.shrinkPerRetry);
     }
-    return best;
-  }
 
-  // 把排好的照片做一点小幅随机位移：每张照片的 x/y 各自偏 0–十几像素，
-  // 不再是一排排对齐的“表格”。每次挪动都实测：不与其它照片相碰、不越出板子、图钉仍在板内。
-  function jitterWallPhotos(board, photos, boardW, boardH) {
-    const boardRect = board.getBoundingClientRect();
-    const EPS = 0.6;
-    const maxDx = Math.max(3, Math.round(boardW * 0.009));   // 桌面 ≈10px
-    const maxDy = Math.max(4, Math.round(boardH * 0.024));   // 桌面 ≈13px
-
-    for (let i = 0; i < photos.length; i += 1) {
-      const el = photos[i];
-      const baseLeft = parseFloat(el.style.left) || 0;
-      const baseTop = parseFloat(el.style.top) || 0;
-      const others = photos.filter(function (p) { return p !== el; }).map(function (p) { return p.getBoundingClientRect(); });
-
-      for (let k = 0; k < 22; k += 1) {
-        const dx = (Math.random() * 2 - 1) * maxDx;
-        const dy = (Math.random() * 2 - 1) * maxDy;
-        el.style.left = (baseLeft + (dx / boardW) * 100).toFixed(2) + '%';
-        el.style.top = (baseTop + (dy / boardH) * 100).toFixed(2) + '%';
-
-        const r = el.getBoundingClientRect();
-        let ok = true;
-        // 整张照片在板内
-        if (r.left < boardRect.left - EPS || r.right > boardRect.right + EPS ||
-            r.top < boardRect.top - EPS || r.bottom > boardRect.bottom + EPS) ok = false;
-        // 与其它照片的外接框不重叠
-        if (ok) {
-          for (let j = 0; j < others.length; j += 1) {
-            const b = others[j];
-            if (!(r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom)) { ok = false; break; }
-          }
-        }
-        // 红色图钉也在板内
-        if (ok) {
-          const pin = el.querySelector('.wall-photo-pin');
-          if (pin) {
-            const p = pin.getBoundingClientRect();
-            if (p.left < boardRect.left - EPS || p.right > boardRect.right + EPS ||
-                p.top < boardRect.top - EPS || p.bottom > boardRect.bottom + EPS) ok = false;
-          }
-        }
-        if (ok) break;
-        if (k === 21) {
-          el.style.left = baseLeft.toFixed(2) + '%';
-          el.style.top = baseTop.toFixed(2) + '%';
-        }
-      }
+    if (!placed) {
+      // 极端兜底：放不下就退成紧凑网格，至少保证照片都在板里
+      const cols = Math.ceil(Math.sqrt(photos.length));
+      const rows = Math.ceil(photos.length / cols);
+      w = Math.max(30, Math.min(Math.floor(boardW / cols) - 8, Math.floor(boardH / rows) - 8));
+      photos.forEach(function (el, i) {
+        el.style.width = w + 'px';
+        el.style.left = ((i % cols + 0.5) * boardW / cols).toFixed(1) + 'px';
+        el.style.top = ((Math.floor(i / cols) + 0.5) * boardH / rows).toFixed(1) + 'px';
+      });
+      board.dataset.layoutW = String(w);
+      return;
     }
+
+    photos.forEach(function (el, i) {
+      const g = placed[i];
+      el.style.width = w + 'px';
+      el.style.left = g.cx.toFixed(1) + 'px';
+      el.style.top = g.cy.toFixed(1) + 'px';
+    });
+    board.dataset.layoutW = String(w);
   }
 
   // 合上的台历在板面坐标系里的矩形（相对板子内容区，含一点安全边距）
@@ -5763,40 +5830,6 @@
       t: (cr.top - br.top) * sy - pad,
       b: (cr.bottom - br.top) * sy + pad
     };
-  }
-
-  // 最远点采样：从所有可用格子里挑出 total 个，尽量均匀散开（不扎堆）
-  function pickSpreadWallCells(cells, total) {
-    if (total >= cells.length) return cells.slice();
-    const chosen = [];
-    const used = {};
-    let first = 0;
-    let bestKey = Infinity;
-    for (let i = 0; i < cells.length; i += 1) {
-      const key = cells[i].y * 2 + cells[i].x;
-      if (key < bestKey) { bestKey = key; first = i; }
-    }
-    used[first] = true;
-    chosen.push(cells[first]);
-    while (chosen.length < total) {
-      let bi = -1;
-      let bestMin = -1;
-      for (let i = 0; i < cells.length; i += 1) {
-        if (used[i]) continue;
-        let minD = Infinity;
-        for (let j = 0; j < chosen.length; j += 1) {
-          const dx = cells[i].x - chosen[j].x;
-          const dy = cells[i].y - chosen[j].y;
-          const d = dx * dx + dy * dy;
-          if (d < minD) minD = d;
-        }
-        if (minD > bestMin) { bestMin = minD; bi = i; }
-      }
-      if (bi < 0) break;
-      used[bi] = true;
-      chosen.push(cells[bi]);
-    }
-    return chosen;
   }
 
   // 造一张钉在线索板上的拍立得
@@ -5818,26 +5851,28 @@
     el.setAttribute('aria-label',
       (FLOWER_LABEL[item.flower] || '照片') + ' · 第 ' + item.day + ' 天，点击查看当天日记');
 
-    // 落点与随机倾斜只计算一次，之后重排也不会乱跳
+    // 每张照片的倾斜 / 缩放 / 层级 / 纸面亮度只随机一次（重排不跳）
+    // 位置与基准宽度由 sizeBoardPhotos 里的随机散布算法统一计算
     if (!el.dataset.shuffled) {
-      const spot = spotOf(index, total);
-      // 落点是严格格心，不加位移抖动；只保留微小倾斜制造手工感
-      const jx = 0;
-      const jy = 0;
-      const rot = (Math.random() * 10 - 5).toFixed(1);
-      const sc = (0.96 + Math.random() * 0.06).toFixed(3);
+      const L = WALL_LAYOUT;
+      const rot = (Math.random() * 2 * L.tiltDeg - L.tiltDeg).toFixed(1);
+      const sc = (L.scaleMin + Math.random() * (L.scaleMax - L.scaleMin)).toFixed(3);
+      const z = 1 + Math.floor(Math.random() * 20);
+      const tone = (0.93 + Math.random() * 0.11).toFixed(2);
 
-      el.dataset.x = (spot.x + Number(jx)).toFixed(2);
-      el.dataset.y = (spot.y + Number(jy)).toFixed(2);
       el.dataset.rot = rot;
       el.dataset.sc = sc;
+      el.dataset.z = String(z);
+      el.dataset.tone = tone;
       el.dataset.shuffled = '1';
     }
 
-    el.style.left = el.dataset.x + '%';
-    el.style.top = el.dataset.y + '%';
+    el.style.left = '50%';
+    el.style.top = '50%';
     el.style.setProperty('--rot', el.dataset.rot + 'deg');
     el.style.setProperty('--sc', el.dataset.sc);
+    el.style.setProperty('--paper-b', el.dataset.tone || '1');
+    el.style.zIndex = el.dataset.z || '1';
     // 宽度在 renderWall 里等板子挂进 DOM 后再统一套（那时才量得到真实尺寸）
 
     el.innerHTML =
