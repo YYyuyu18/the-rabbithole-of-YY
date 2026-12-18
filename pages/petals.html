@@ -677,6 +677,13 @@
     animation: wordOut 0.3s ease forwards;
   }
 
+  /* 最后一片：「结果是“喜欢”」比普通字幕长，单独收一点字号，保证一行放得下 */
+  .caption.is-final {
+    font-size: clamp(34px, 8vw, 66px);
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
   @keyframes wordIn {
     0% { opacity: 0; transform: scale(0.6) translateY(10px); }
     68% { opacity: 1; transform: scale(1.06) translateY(0); }
@@ -829,6 +836,10 @@
       top: clamp(120px, 21vh, 190px);
       font-size: clamp(45px, 13.5vw, 63px);
     }
+
+    .caption.is-final {
+      font-size: clamp(32px, 8.6vw, 44px);
+    }
   }
 
   /* ===== 减少动画：不做大幅位移，只淡出 ===== */
@@ -959,6 +970,9 @@
       { id: 'd12', src: '../assets/photos/daisy/d12.jpg', o: 'landscape', fx: 0.500, fy: 0.500 },
       { id: 'd13', src: '../assets/photos/daisy/d13.jpg', o: 'portrait', fx: 0.500, fy: 0.500 },
       { id: 'd14', src: '../assets/photos/daisy/d14.jpg', o: 'landscape', fx: 0.500, fy: 0.500 },
+      // 原始文件名与站内文件对照（按图片内容逐一比对确认）：
+      // d15 = 最后一张（1）.jpg，d16 = 最后一张（2）.jpg
+      // d17 = 第一张（1）.jpg，d18 = 第一张（2）.jpg
       { id: 'd15', src: '../assets/photos/daisy/d15.jpg', o: 'landscape', fx: 0.500, fy: 0.500 },
       { id: 'd16', src: '../assets/photos/daisy/d16.jpg', o: 'landscape', fx: 0.500, fy: 0.500 },
       { id: 'd17', src: '../assets/photos/daisy/d17.jpg', o: 'portrait', fx: 0.500, fy: 0.000 },
@@ -1021,16 +1035,21 @@
     // 字幕：每掉一片严格交替显示「喜欢 / 讨厌」，从第 1 片「喜欢」开始
     captions: {
       like: '“喜欢”',
-      dislike: '“讨厌”'
+      dislike: '“讨厌”',
+      // 最后一片花瓣：在「喜欢」前加一句「结果是」
+      resultPrefix: '结果是'
     },
 
     // 照片生成策略
     photoStrategy: {
       // 其他花：每掉一片花瓣都出一张照片（照片数 = 花瓣数）
       perPetal: 1,
-      // 金盏花：花瓣多，改成每 2–3 片出一张照片（随机 2 或 3 的间隔，最后一片必出）
-      marigoldGapMin: 2,
+      // 金盏花：16 片花瓣，每 1–3 片出一张，但整轮至少 8 张、至多 10 张
+      //（10 张 = 照片库张数，保证同一轮里不重复；最后一片花瓣必出照片）
+      marigoldGapMin: 1,
       marigoldGapMax: 3,
+      marigoldMinPhotos: 8,
+      marigoldMaxPhotos: 10,
       // 照片对应天数的可选范围（随机抽取、不重复）
       dayMin: 1,
       dayMax: 30
@@ -1299,6 +1318,8 @@
   let roundState = null;    // 本轮计划：目标照片数 / 喜欢次数 / 天数池
   let roundPetals = [];     // 本轮掉落的花瓣记录（落点 / 角度）
   let leaving = false;      // 是否正在“拉远”离开
+  let photoQueue = [];      // 等待按点击顺序上墙的照片（避免掉落时长不同把先后顺序打乱）
+  let roundEpoch = 0;       // 轮次代号：重置后旧的定时器回调自动失效
 
   // 存给日历页的数据 key
   const SAVED_WALL_KEY = 'saved-photos-wall';
@@ -1344,12 +1365,17 @@
    *     URL ?flower=xxx 可强制指定，方便调试与截图。
    * ===================================================================== */
   // 只把「未停用」的花种放进抽选池（蓝玫瑰 paused → 不参与抽选）
-  const FLOWER_KEYS = Object.keys(FLOWERS).filter(function (k) { return !FLOWERS[k].paused; });
+  // 雏菊已单独搬到 pages/daisy.html：这里永久排除，点花瓶不会抽到雏菊，
+  // 只能直接访问 daisy.html 进入雏菊界面。
+  const FLOWER_KEYS = Object.keys(FLOWERS).filter(function (k) {
+    return !FLOWERS[k].paused && k !== 'daisy';
+  });
   const LAST_FLOWER_KEY = 'petals-last-flower';
 
   function pickFlowerKey() {
     const forced = urlParams.get('flower');
-    if (forced && FLOWERS[forced] && !FLOWERS[forced].paused) return forced;
+    // ?flower= 只能指定抽选池里的花；?flower=daisy 在本页不生效
+    if (forced && FLOWER_KEYS.indexOf(forced) !== -1) return forced;
 
     let last = '';
     try {
@@ -1431,12 +1457,12 @@
 
   /* =====================================================================
    *  本轮占卜计划
-   *  —— 字幕：第 1 片「喜欢」、第 2 片「讨厌」…最后一片强制「喜欢」。
-   *  —— 照片节奏：每掉一片花瓣都出一张照片（照片数 = 花瓣数）。
-   *     字幕与照片互不影响。
+   *  —— 字幕：第 1 片「喜欢」、第 2 片「讨厌」…最后一片显示「结果是“喜欢”」。
+   *  —— 照片节奏：默认每掉一片花瓣出一张；金盏花按计划每 1–3 片一张（整轮 8–10 张）；
+   *     雏菊固定每片一张（共 12 张，首尾顺序见 drawDaisyPhotos）。字幕与照片互不影响。
    *  —— 照片从当前花种对应的文件夹（PHOTO_LIBRARY）随机抽取：
-   *     用「照片袋」轮换，整个文件夹都轮过一遍后再重新洗牌，一轮之内尽量不重复；
-   *     若花瓣数多于照片数（仅金盏花：16 瓣 / 10 张），一圈用完后从头循环取用。
+   *     用「照片袋」轮换，整个文件夹都轮过一遍后再重新洗牌，一轮之内不重复；
+   *     只有以后某花种的照片数超过图库容量时，一圈用完后才会循环取用。
    *  —— 照片上的 Day N 只会指向与花种标注匹配的文章日子（见 DIARY_TAG_DAYS）。
    * ===================================================================== */
   function shuffleArray(list) {
@@ -1452,7 +1478,9 @@
 
   // 出照片的花瓣序号（1 起、递增、末位 = total）：
   //  · 默认：每掉一片花瓣出一张照片 → [1..total]
-  //  · 金盏花（16 瓣太多）：改成每 2–3 片出一张（随机拆成 2/3 的和，最后一片必出）
+  //  · 金盏花（16 瓣）：每 1–3 片出一张，但整轮固定限制在 8–10 张
+  //    （原来每 2–3 片一张，最少只有 6 张；现在最少 8 张，且不超过照片库的 10 张，
+  //      同一轮 10 张照片不会重复；最后一片花瓣必出照片）
   function planPhotoSteps(total, flowerKey) {
     const strat = CONFIG.photoStrategy || {};
     const isMarigold = flowerKey === 'marigold';
@@ -1461,31 +1489,65 @@
       for (let i = 1; i <= total; i += 1) all.push(i);
       return all;
     }
-    const gMin = Number(strat.marigoldGapMin) || 2;
-    const gMax = Number(strat.marigoldGapMax) || 3;
-    const can = new Array(total + 1).fill(false);
-    can[0] = true;
+    const gMin = Math.max(1, Number(strat.marigoldGapMin) || 1);
+    const gMax = Math.max(gMin, Number(strat.marigoldGapMax) || 3);
+    const minPhotos = Math.max(1, Number(strat.marigoldMinPhotos) || 8);
+    const maxPhotos = Math.max(minPhotos, Number(strat.marigoldMaxPhotos) || 10);
+
+    // reach[n] = 前 n 片花瓣里，每片间隔 gMin–gMax 时可能出现的照片张数
+    const reach = [];
+    for (let n = 0; n <= total; n += 1) reach.push([]);
+    reach[0] = [0];
     for (let n = 1; n <= total; n += 1) {
+      const set = {};
       for (let g = gMin; g <= gMax; g += 1) {
-        if (n >= g && can[n - g]) { can[n] = true; break; }
+        if (n < g) continue;
+        reach[n - g].forEach(function (c) { set[c + 1] = true; });
       }
+      reach[n] = Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
     }
-    const positions = [];
-    if (!can[total]) {
-      // 兜底：瓣数无法用 gMin–gMax 凑满时，仍保证最后一片有照片
-      for (let i = gMax; i < total; i += gMax) positions.push(i);
-      positions.push(total);
+
+    const counts = (reach[total] || []).filter(function (c) {
+      return c >= minPhotos && c <= maxPhotos;
+    });
+    if (!counts.length) {
+      // 兜底：配置的间隔凑不出范围内张数时，均匀铺满照片并保证最后一片有照片
+      const count = Math.max(1, Math.min(total, minPhotos));
+      const positions = [];
+      for (let i = 1; i <= count; i += 1) {
+        const p = Math.round((i * total) / count);
+        if (!positions.length || positions[positions.length - 1] !== p) positions.push(p);
+      }
+      if (positions[positions.length - 1] !== total) positions.push(total);
       return positions;
     }
+
+    // 先在 8–10 里等概率抽一个目标张数，再从后往前随机拆间隔（最后一片必出）
+    const target = counts[Math.floor(Math.random() * counts.length)];
+    const gaps = [];
     let n = total;
-    while (n > 0) {
+    let left = target;
+    while (left > 0) {
       const opts = [];
       for (let g = gMin; g <= gMax; g += 1) {
-        if (n >= g && can[n - g]) opts.push(g);
+        if (n >= g && left - 1 >= 0 && (reach[n - g] || []).indexOf(left - 1) !== -1) opts.push(g);
       }
+      if (!opts.length) break;
       const step = opts[Math.floor(Math.random() * opts.length)];
-      positions.unshift(n);
+      gaps.push(step);
       n -= step;
+      left -= 1;
+    }
+    gaps.reverse();
+    const positions = [];
+    let sum = 0;
+    gaps.forEach(function (g) {
+      sum += g;
+      positions.push(sum);
+    });
+    // 最后一片花瓣一定出照片
+    if (positions[positions.length - 1] !== total) {
+      positions.push(total);
     }
     return positions;
   }
@@ -1537,7 +1599,7 @@
     while (picked.length < count) {
       if (!bag.length) {
         // 袋子空了：重新洗牌。先放进这一圈还没用过的；
-        // 只有当文件夹里的照片这一圈全用完了，才清空重来（只有金盏花 16 瓣 > 10 张会出现）
+        // 只有当文件夹里的照片这一圈全用完了，才清空重来（正常配置下各花一轮不会超过图库张数）
         let ids = remainingIds();
         if (!ids.length) {
           usedThisPass = {};
@@ -1554,6 +1616,73 @@
     }
     savePhotoBag(flowerKey, bag);
     return picked;
+  }
+
+  /* =====================================================================
+   *  雏菊专属照片顺序（仅 pages/daisy.html 会进入到这里）
+   *  —— 按原图文件名逐张比对后的对应关系：
+   *       第一张（1）.jpg → d17      第一张（2）.jpg → d18
+   *       最后一张（1）.jpg → d15    最后一张（2）.jpg → d16
+   *  —— 每轮 12 张照片：
+   *       第 1、2 张 = 「第一张」的两张（两张内部随机先后）
+   *       第 3–10 张 = 其余 14 张里轮换抽取的 8 张（一轮内不重复）
+   *       第 11、12 张 = 「最后一张」的两张（两张内部随机先后）
+   * ===================================================================== */
+  const DAISY_FIRST_IDS = ['d17', 'd18'];
+  const DAISY_LAST_IDS = ['d15', 'd16'];
+  const DAISY_SPECIAL_IDS = DAISY_FIRST_IDS.concat(DAISY_LAST_IDS);
+  // 中间的照片单独用一个袋子，不会和首尾四张混在一起
+  const DAISY_MIDDLE_BAG_KEY = 'petals-photo-bag-v1:daisy-middle';
+
+  function drawDaisyMiddlePhotos(count) {
+    const all = PHOTO_LIBRARY.daisy || [];
+    const lib = all.filter(function (p) { return DAISY_SPECIAL_IDS.indexOf(p.id) === -1; });
+    if (!lib.length || count <= 0) return [];
+    const ids = lib.map(function (p) { return p.id; });
+
+    let bag = null;
+    try {
+      const raw = window.localStorage.getItem(DAISY_MIDDLE_BAG_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          bag = arr.filter(function (id) { return ids.indexOf(id) !== -1; });
+        }
+      }
+    } catch (err) { bag = null; }
+    if (!bag) bag = shuffleArray(ids);
+
+    const picked = [];
+    const usedThisPass = {};
+    while (picked.length < count) {
+      if (!bag.length) {
+        let remaining = ids.filter(function (id) { return !usedThisPass[id]; });
+        if (!remaining.length) {
+          usedThisPass = {};
+          remaining = ids.slice();
+        }
+        bag = shuffleArray(remaining);
+      }
+      const id = bag.pop();
+      const item = lib.find(function (p) { return p.id === id; });
+      if (!item) continue;
+      usedThisPass[id] = true;
+      picked.push(item);
+    }
+    try {
+      window.localStorage.setItem(DAISY_MIDDLE_BAG_KEY, JSON.stringify(bag));
+    } catch (err) { /* 隐私模式忽略：本轮内仍不重复 */ }
+    return picked;
+  }
+
+  function drawDaisyPhotos(count) {
+    const all = PHOTO_LIBRARY.daisy || [];
+    const byId = {};
+    all.forEach(function (p) { byId[p.id] = p; });
+    const first = shuffleArray(DAISY_FIRST_IDS).map(function (id) { return byId[id]; }).filter(Boolean);
+    const last = shuffleArray(DAISY_LAST_IDS).map(function (id) { return byId[id]; }).filter(Boolean);
+    const middleCount = Math.max(0, count - first.length - last.length);
+    return first.concat(drawDaisyMiddlePhotos(middleCount), last).slice(0, count);
   }
 
   // 照片对应的天数：按花种的标注挑「同标注」的日子。
@@ -1576,7 +1705,10 @@
     const positions = planPhotoSteps(total, roundFlowerKey);
     return {
       photoAt: positions,                                   // 第几片掉落时出照片
-      photos: drawPhotos(roundFlowerKey, positions.length), // 本轮抽好的照片（不重复）
+      // 雏菊按「第一张 → 中间轮换 → 最后一张」的固定顺序出图；其他花沿用照片袋
+      photos: roundFlowerKey === 'daisy'
+        ? drawDaisyPhotos(positions.length)
+        : drawPhotos(roundFlowerKey, positions.length),
       days: makeDayPool(roundFlowerKey, positions.length),  // 与花种标注匹配的天数（按顺序取）
       dayCursor: 0
     };
@@ -1739,16 +1871,19 @@
     // 总花瓣数为偶数时，最后一片原本是「讨厌」，按规则强制改成「喜欢」
     const isLike = (droppedCount % 2 === 1) || isLast;
     const captions = CONFIG.captions || {};
-    showCaption(isLike ? (captions.like || '“喜欢”') : (captions.dislike || '“讨厌”'));
+    let captionText = isLike ? (captions.like || '“喜欢”') : (captions.dislike || '“讨厌”');
+    // 最后一片花瓣：在「喜欢」前面加一句「结果是」→ 结果是“喜欢”
+    if (isLast) captionText = (captions.resultPrefix || '结果是') + captionText;
+    showCaption(captionText, isLast);
 
-    // ===== 照片节奏：每 3–4 片花瓣必出 1 张（与喜欢/讨厌字幕无关） =====
+    // ===== 照片节奏：按 roundState.photoAt 的序号出图（与喜欢/讨厌字幕无关） =====
     // 在「点击这一刻」就把这一张要用的照片取出来，
     // 避免掉落定时器触发时又被后面的点击影响。
     let shot = null;
     if (roundState && roundState.photoAt.indexOf(droppedCount) !== -1) {
       shot = roundState.photos.shift() || null;
       // 每张照片（= 每一片花瓣）给一个本轮唯一的 uid：
-      // 金盏花 16 瓣只有 10 张图时会重复取用，不能再用 photoId 判重
+      // 用本轮唯一的 uid 判重（即使以后同一张图在本轮被取用两次也能区分）
       if (shot) shot = { id: shot.id, src: shot.src, o: shot.o, fx: shot.fx, fy: shot.fy, uid: 'p' + droppedCount };
     }
 
@@ -2149,6 +2284,15 @@
     });
   }
 
+  // 照片严格按「点击花瓣的先后」上墙：前一张的掉落计时还没到时，后一张先等着。
+  // 这样雏菊的「前两张出现的一定是第一张、最后两张一定是最后一张」在快速连点时也成立。
+  function drainPhotoQueue() {
+    while (photoQueue.length && photoQueue[0].ready) {
+      const item = photoQueue.shift();
+      hangPhoto(item.day, item.shot);
+    }
+  }
+
   // 重新排布所有照片（窗口尺寸变化时）
   function layoutAllPhotos() {
     if (galleryOpen) {
@@ -2233,7 +2377,7 @@
         // 注意用 isFinite，不要用 ||（0 是合法的 object-position 值）
         fx: isFinite(fxNum) ? fxNum : 0.5,
         fy: isFinite(fyNum) ? fyNum : 0.5,
-        // 记录级唯一 id：允许同一张/同一天在一轮里多次出现（金盏花 16 瓣 / 10 张图）
+        // 记录级唯一 id：每张照片有本轮唯一的 uid，不同照片也可以指向同一天
         uid: el.dataset.photoUid || (roundFlowerKey + ':' + el.dataset.day + ':' + (el.dataset.photoId || '') + ':' + idx)
       };
     });
@@ -2441,8 +2585,13 @@
     if (shot) {
       const day = takeDay();
       const photoDelay = reduce ? 120 : duration * 0.72;
+      const epoch = roundEpoch;
+      const entry = { day: day, shot: shot, ready: false };
+      photoQueue.push(entry);
       window.setTimeout(function () {
-        hangPhoto(day, shot);
+        if (epoch !== roundEpoch) return;
+        entry.ready = true;
+        drainPhotoQueue();
       }, photoDelay);
     }
 
@@ -2460,7 +2609,7 @@
   /* =====================================================================
    *  字幕
    * ===================================================================== */
-  function showCaption(text) {
+  function showCaption(text, isFinal) {
     window.clearTimeout(captionTimer);
     window.clearTimeout(captionLeaveTimer);
 
@@ -2471,11 +2620,13 @@
       captionEl.classList.add('is-leaving');
       captionLeaveTimer = window.setTimeout(function () {
         captionEl.classList.remove('is-leaving');
+        captionEl.classList.toggle('is-final', !!isFinal);
         captionEl.textContent = text;
         void captionEl.offsetWidth;
         captionEl.classList.add('is-visible');
       }, 200);
     } else {
+      captionEl.classList.toggle('is-final', !!isFinal);
       captionEl.textContent = text;
       void captionEl.offsetWidth;
       captionEl.classList.add('is-visible');
@@ -2486,6 +2637,7 @@
       captionEl.classList.add('is-leaving');
       captionLeaveTimer = window.setTimeout(function () {
         captionEl.classList.remove('is-leaving');
+        captionEl.classList.remove('is-final');
         captionEl.textContent = '';
       }, 320);
     }, CONFIG.timing.captionHold + 220);
@@ -2494,7 +2646,7 @@
   function hideCaption() {
     window.clearTimeout(captionTimer);
     window.clearTimeout(captionLeaveTimer);
-    captionEl.classList.remove('is-visible', 'is-leaving');
+    captionEl.classList.remove('is-visible', 'is-leaving', 'is-final');
     captionEl.textContent = '';
   }
 
@@ -2586,6 +2738,8 @@
     droppedCount = 0;
     roundFinished = false;
     roundState = null;   // buildFlower 里会重新建立本轮计划
+    roundEpoch += 1;     // 上一轮还在等掉落计时的照片全部作废
+    photoQueue = [];
 
     // 新一轮开始：清掉上一轮存给日历的照片与掉落花瓣（覆盖，不是追加）
     try {
@@ -2688,5 +2842,6 @@
   placeWall();
 })();
 </script>
+<script src="../assets/js/bgm.js"></script>
 </body>
 </html>

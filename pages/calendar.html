@@ -792,7 +792,9 @@
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    /* 与日记卡片使用同一套宽度规则（--stage-w）：手机边距随视口缩放，
+       保证弹层内容宽度和日历正文一致 */
+    padding: clamp(8px, 4vw, 20px);
     background: rgba(58, 46, 30, 0.32);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
@@ -804,7 +806,10 @@
 
   .note-read-card {
     position: relative;
-    width: min(88vw, 380px);
+    /* 原文：width: min(88vw, 380px) —— 偏窄的便签文字面板。
+       统一成「宽版」：和日历正文 / 日记纸同样的 --stage-w（桌面 760px，窄屏 92vw） */
+    width: var(--stage-w);
+    max-width: 100%;
     max-height: min(76vh, 520px);
     display: flex;
     flex-direction: column;
@@ -1098,7 +1103,8 @@
 
   .view-calendar.is-closed {
     opacity: 0;
-    transform: translateY(70px) scale(0.84);
+    /* 不再整体缩小：合上 / 展开的过渡期间日历文字界面始终保持宽版的同一宽度 */
+    transform: translateY(70px);
     pointer-events: none;
   }
 
@@ -6241,5 +6247,6 @@
   loadConversationData();
 })();
 </script>
+<script src="../assets/js/bgm.js"></script>
 </body>
 </html>
