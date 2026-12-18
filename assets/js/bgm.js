@@ -1,8 +1,8 @@
 /* ==========================================================================
- * 全站背景音乐：Corculum - DUNK（assets/audio/corculum-dunk.mp3）
+ * 全站背景音乐：Corculum - EP5 小巷告白 BGM（assets/audio/corculum-ep5.mp3）
  *  - 单曲循环 + 主动续播：除了 audio.loop，还在临近结尾时主动回到开头，
  *    并在 ended / 异常暂停 / 播放进度卡住时自动恢复，不会放一半就停
- *  - 先把 481KB 的 mp3 完整取到内存（Blob），播放和循环不再依赖网络流；
+ *  - 先把整首 mp3（约 8.3MB）完整取到内存（Blob），播放和循环不再依赖网络流；
  *    取不到时自动回退为直接播放原地址
  *  - 跨页面续播（sessionStorage 记住播放位置、暂停状态）
  *  - 浏览器禁止“无交互自动播放声音”时：自动播放被拦截后，等用户的
@@ -19,13 +19,14 @@
   var script = document.currentScript;
   var audioUrl;
   try {
-    audioUrl = new URL('../audio/corculum-dunk.mp3', script.src).href;
+    audioUrl = new URL('../audio/corculum-ep5.mp3?v=3', script.src).href;
   } catch (err) {
-    audioUrl = '../assets/audio/corculum-dunk.mp3';
+    audioUrl = '../assets/audio/corculum-ep5.mp3?v=3';
   }
 
   var ENABLED_KEY = 'site-bgm-enabled-v1';
-  var POSITION_KEY = 'site-bgm-position-v1';
+  // 换了新歌：进度 key 升到 v2，避免沿用旧曲目的播放进度（从新歌开头播起）
+  var POSITION_KEY = 'site-bgm-position-v2';
   var VOLUME = 0.55;
   var LOOP_EARLY_SECONDS = 0.35; // 提前这么多秒回到开头（timeupdate 约每 250ms 一次，宁可早一点也不能漏掉结尾）
 
